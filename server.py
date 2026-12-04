@@ -1,0 +1,188 @@
+import hashlib
+import os
+import hmac
+import json
+import time
+from urllib.parse import parse_qsl
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+import config
+import db
+import games
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.state.bot_username = ""
+
+
+@app.exception_handler(db.GameError)
+async def _game_error(_, e):
+    return JSONResponse({"detail": str(e)}, status_code=400)
+
+
+def verify_init_data(init_data: str, max_age=86400):
+    """Проверка подписи Telegram WebApp initData."""
+    try:
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        h = pairs.pop("hash", None)
+        if not h:
+            return None
+        check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+        secret = hmac.new(b"WebAppData", config.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        if not hmac.compare_digest(hmac.new(secret, check.encode(), hashlib.sha256).hexdigest(), h):
+            return None
+        if time.time() - int(pairs.get("auth_date", 0)) > max_age:
+            return None
+        return json.loads(pairs["user"])
+    except Exception:
+        return None
+
+
+def auth(x_init_data: str = Header("")) -> int:
+    user = verify_init_data(x_init_data) if x_init_data else None
+    if not user and config.DEV_USER_ID:
+        user = {"id": int(config.DEV_USER_ID), "first_name": "Dev"}
+    if not user:
+        raise HTTPException(401, "Откройте приложение через Telegram")
+    name = " ".join(filter(None, [user.get("first_name"), user.get("last_name")])) or "Игрок"
+    db.ensure_user(user["id"], name)
+    return user["id"]
+
+
+class Bet(BaseModel):
+    bet: int = 0
+    side: str = ""
+    chance: float = 0
+    rows: int = 0
+    risk: str = ""
+    mines: int = 0
+    cell: int = -1
+    code: str = ""
+    balls: int = 1
+    case_id: str = ""
+    count: int = 1
+    price: int = 0
+    items: list[int] | None = None
+
+
+@app.get("/api/me")
+def me(uid: int = Depends(auth)):
+    return {
+        "balance": db.balance(uid),
+        "ref_link": f"https://t.me/{app.state.bot_username}?start=ref_{uid}",
+        "ref_count": db.ref_count(uid),
+        "ref_bonus": config.REF_BONUS,
+        "min_bet": config.MIN_BET,
+        "max_bet": config.MAX_BET,
+    }
+
+
+@app.get("/api/history")
+def history(uid: int = Depends(auth)):
+    rows = db.recent_logs(30, uid, hide_bets=True)
+    return {"items": [{**r, "details": json.loads(r["details"] or "{}")} for r in rows]}
+
+
+@app.post("/api/promo")
+def promo(b: Bet, uid: int = Depends(auth)):
+    amount, balance = db.redeem_promo(uid, b.code)
+    return {"amount": amount, "balance": balance}
+
+
+@app.post("/api/coinflip")
+def coinflip(b: Bet, uid: int = Depends(auth)):
+    return games.coinflip(uid, b.bet, b.side)
+
+
+@app.post("/api/upgrader")
+def upgrader(b: Bet, uid: int = Depends(auth)):
+    return games.upgrader(uid, b.bet, b.chance)
+
+
+@app.get("/api/plinko/config")
+def plinko_cfg(uid: int = Depends(auth)):
+    return games.plinko_config()
+
+
+@app.post("/api/plinko")
+def plinko(b: Bet, uid: int = Depends(auth)):
+    return games.plinko(uid, b.bet, b.rows, b.risk, b.balls)
+
+
+@app.get("/api/mines/state")
+def mines_state(uid: int = Depends(auth)):
+    return games.mines_state(uid)
+
+
+@app.post("/api/mines/start")
+def mines_start(b: Bet, uid: int = Depends(auth)):
+    return games.mines_start(uid, b.bet, b.mines)
+
+
+@app.post("/api/mines/open")
+def mines_open(b: Bet, uid: int = Depends(auth)):
+    return games.mines_open(uid, b.cell)
+
+
+@app.post("/api/mines/cashout")
+def mines_cashout(uid: int = Depends(auth)):
+    return games.mines_cashout(uid)
+
+
+@app.post("/api/crash/start")
+def crash_start(b: Bet, uid: int = Depends(auth)):
+    return games.crash_start(uid, b.bet)
+
+
+@app.get("/api/crash/status")
+def crash_status(uid: int = Depends(auth)):
+    return games.crash_status(uid)
+
+
+@app.post("/api/crash/cashout")
+def crash_cashout(uid: int = Depends(auth)):
+    return games.crash_cashout(uid)
+
+
+@app.get("/api/cases")
+def cases(uid: int = Depends(auth)):
+    return games.cases_config()
+
+
+@app.post("/api/cases/open")
+def cases_open(b: Bet, uid: int = Depends(auth)):
+    return games.open_case(uid, b.case_id, b.count)
+
+
+@app.get("/api/inventory")
+def inventory(uid: int = Depends(auth)):
+    return {"items": games.inventory(uid)}
+
+
+@app.post("/api/inventory/sell")
+def inventory_sell(b: Bet, uid: int = Depends(auth)):
+    total, balance = db.sell_gifts(uid, b.items)
+    return {"total": total, "balance": balance}
+
+
+@app.get("/api/pinball/config")
+def pinball_cfg(uid: int = Depends(auth)):
+    return games.pinball_config()
+
+
+@app.post("/api/pinball/launch")
+def pinball_launch(b: Bet, uid: int = Depends(auth)):
+    return games.pinball(uid, b.price, b.balls)
+
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(BASE, "webapp")
+if os.path.isdir(WEB):
+    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+else:  # плоская структура: index.html лежит рядом с server.py
+    @app.get("/")
+    def index():
+        return FileResponse(os.path.join(BASE, "index.html"))
