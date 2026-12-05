@@ -65,6 +65,24 @@ CREATE TABLE IF NOT EXISTS logs (
     ts INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_logs_user ON logs (user_id, id);
+CREATE INDEX IF NOT EXISTS idx_logs_game ON logs (game, id);
+CREATE TABLE IF NOT EXISTS roulette_rounds (
+    round_id INTEGER PRIMARY KEY,
+    color TEXT NOT NULL,
+    ts INTEGER
+);
+CREATE TABLE IF NOT EXISTS roulette_bets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    color TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    payout INTEGER,
+    settled INTEGER NOT NULL DEFAULT 0,
+    ts INTEGER,
+    UNIQUE (round_id, user_id, color)
+);
+CREATE INDEX IF NOT EXISTS idx_rb_open ON roulette_bets (settled, round_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS active_games (
     user_id INTEGER, game TEXT, bet INTEGER, data TEXT, started REAL,
@@ -258,7 +276,24 @@ def recent_logs(limit=20, uid=None, hide_bets=False):
         args.append(uid)
     if hide_bets:
         sql += " AND type!='bet'"
+    if uid is not None:  # служебные записи (подкрутка) игрок видеть не должен
+        sql += " AND NOT (type='admin' AND game='luck')"
     sql += " ORDER BY id DESC LIMIT ?"
+    args.append(limit)
+    return [dict(r) for r in q(sql, args)]
+
+
+def wins_feed(game, uid=None, limit=30):
+    """Лента результатов игры: для всех — только выигрыши, для одного игрока — выигрыши и проигрыши."""
+    sql = ("SELECT l.id, l.user_id, l.type, l.amount, l.details, l.ts, u.name FROM logs l "
+           "LEFT JOIN users u ON u.id = l.user_id WHERE l.game=? ")
+    args = [game]
+    if uid is None:
+        sql += "AND l.type='win' "
+    else:
+        sql += "AND l.type IN ('win','lose') AND l.user_id=? "
+        args.append(uid)
+    sql += "ORDER BY l.id DESC LIMIT ?"
     args.append(limit)
     return [dict(r) for r in q(sql, args)]
 
@@ -271,7 +306,7 @@ def eff_rtp(c, uid) -> float:
     """Глобальный RTP с поправкой на персональную подкрутку игрока (%)."""
     r = c.execute("SELECT luck FROM users WHERE id=?", (uid,)).fetchone()
     luck = r["luck"] if r else 0
-    return min(2.0, max(0.2, get_rtp() * (1 + luck / 100)))
+    return min(2.0, max(0.0, get_rtp() * (1 + luck / 100)))
 
 
 def set_luck(uid, pct):

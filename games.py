@@ -146,6 +146,12 @@ def mines_open(uid, cell):
             mines.discard(rng.choice(sorted(mines)))
             mines.add(cell)
             hit = True
+        if hit and rtp > 1 and rng.random() < min(0.9, rtp - 1):
+            # положительная подкрутка: мина «уезжает» на свободную клетку
+            free = [i for i in range(N) if i not in mines and i != cell and i not in d["opened"]]
+            if free:
+                mines.discard(cell); mines.add(rng.choice(free))
+                d["mines"] = sorted(mines); hit = False
         if hit:
             db.del_active(c, uid, "mines")
             db.pay(c, uid, "mines", bet, 0, {"m": d["m"], "opened": len(d["opened"])})
@@ -317,7 +323,7 @@ def _tilt(vals, target):
         w = weights(a)
         return sum(x * v for x, v in zip(w, vals)) / sum(w)
 
-    lo, hi = -3.0, 12.0
+    lo, hi = -8.0, 12.0
     for _ in range(60):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if ev(mid) > target else (lo, mid)
@@ -341,8 +347,8 @@ def cases_config():
 def open_case(uid, case_id, count=1):
     if case_id not in CASE_BY_ID:
         raise GameError("Кейс не найден")
-    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 5:
-        raise GameError("Количество: от 1 до 5")
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 10:
+        raise GameError("Количество: от 1 до 10")
     _, _, _, price, _, pool = CASE_BY_ID[case_id]
     vals = [GIFTS[g][2] for g in pool]
     drops = []
@@ -377,7 +383,8 @@ def pinball_config():
 def _pin_events(target):
     """Набор событий (пег/зона/комбо/шар), сумма очков которых ровно target."""
     ev, pts, combo, extra = [], 0, 1, 0
-    while pts < target and len(ev) < 90:
+    scale = max(1, target // 220)  # для больших очков — крупнее шаги
+    while pts < target and len(ev) < 120:
         rest = target - pts
         r = rng.random()
         if rest >= 40 * combo and r < 0.30:
@@ -387,7 +394,7 @@ def _pin_events(target):
         elif r < 0.45 and extra < 2:
             extra += 1; ev.append({"k": "ball"})
         else:
-            v = min(rest, rng.randint(3, 25) * combo) if rest > 30 else rest
+            v = min(rest, rng.randint(3, 25) * combo * scale) if rest > 30 else rest
             ev.append({"k": "peg", "v": v}); pts += v
     if pts < target:
         ev.append({"k": "peg", "v": target - pts})

@@ -1,8 +1,10 @@
+import asyncio
 import hashlib
 import os
 import hmac
 import json
 import time
+from contextlib import asynccontextmanager
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -13,8 +15,27 @@ from pydantic import BaseModel
 import config
 import db
 import games
+import roulette
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+async def _roulette_loop():
+    """Фоновый «крупье»: определяет результат и платит, даже если в раунде никого нет онлайн."""
+    while True:
+        try:
+            await asyncio.to_thread(roulette.tick)
+        except Exception as e:  # не даём циклу умереть
+            print("roulette tick error:", e)
+        await asyncio.sleep(0.5)
+
+
+@asynccontextmanager
+async def lifespan(_):
+    task = asyncio.create_task(_roulette_loop())
+    yield
+    task.cancel()
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.state.bot_username = ""
 
 
@@ -69,6 +90,11 @@ class Bet(BaseModel):
     listing_id: int = 0
     gift_id: str = ""
     item_id: int = 0
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
 
 
 @app.get("/api/me")
@@ -148,6 +174,23 @@ def crash_status(uid: int = Depends(auth)):
 @app.post("/api/crash/cashout")
 def crash_cashout(uid: int = Depends(auth)):
     return games.crash_cashout(uid)
+
+
+@app.get("/api/roulette/state")
+def roulette_state(uid: int = Depends(auth)):
+    return roulette.state(uid)
+
+
+@app.post("/api/roulette/bet")
+def roulette_bet(b: Bet, uid: int = Depends(auth)):
+    return roulette.bet(uid, b.bet, b.side)
+
+
+@app.get("/api/feed")
+def feed(game: str, scope: str = "all", uid: int = Depends(auth)):
+    if game not in ("crash", "roulette"):
+        raise HTTPException(400, "Неизвестная игра")
+    return {"items": roulette.feed(game, uid, scope == "mine")}
 
 
 @app.get("/api/cases")
