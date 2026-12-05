@@ -109,11 +109,46 @@ canvas{display:block;width:100%;background:var(--bg);border-radius:var(--r);bord
 .lv div span{color:var(--mute);font-size:12px}.lv div.got{border-color:var(--red);color:var(--red2)}
 .prize{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;background:linear-gradient(120deg,#2a0a0f,#17171d);border:1px solid var(--red);margin-bottom:8px}
 .prize i{font-style:normal;font-size:44px}.prize div{flex:1}.prize small{color:var(--mute);display:block}.prize b{font:700 20px Oswald,sans-serif}.prize .s{color:var(--gold);font:700 20px Oswald,sans-serif}
+
+/* --- v2 design --- */
+.tgstar{width:1.05em;height:1.05em;vertical-align:-.17em;display:inline-block;margin:0 .08em;filter:drop-shadow(0 1px 3px rgba(255,150,0,.35))}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--card);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.top{border-bottom:1px solid rgba(225,29,46,.4);box-shadow:0 6px 28px rgba(225,29,46,.14)}
+.bal{border-color:rgba(255,200,61,.3);background:linear-gradient(180deg,#1a1710,var(--card))}
+button.main{box-shadow:0 8px 26px rgba(225,29,46,.45);letter-spacing:.3px}
+.tile{border-color:#3a1218;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:12px}
+.seg button{border:0;background:none;padding:10px 4px}
+.seg button.on{background:linear-gradient(180deg,var(--red2),var(--red));box-shadow:none;color:#fff}
+.q{margin-top:10px}.q button{padding:11px 4px}
+.fl{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}.fl button{flex:none;padding:8px 12px;font-size:13px;border-radius:999px}
+/* NFT-карточка подарка */
+.nft{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:1/1.06;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--rc) 35%,#14141a),#0b0b10 85%);border:1px solid color-mix(in srgb,var(--rc) 45%,#222);cursor:pointer;transition:.12s}
+.nft:active{transform:scale(.97)}
+.nft .img{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.nft img{width:100%;height:100%;object-fit:cover}
+.nft .glyph{width:46%;color:var(--rc);filter:drop-shadow(0 0 12px var(--rc))}
+.nft .cap{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 6px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);display:flex;justify-content:space-between;align-items:flex-end;gap:4px}
+.nft .cap b{font-size:11px;line-height:1.1;font-weight:800;text-align:left}.nft .cap span{font-size:10px;color:#ddd;opacity:.85;white-space:nowrap}
+.nft .chip{position:absolute;top:6px;right:6px;font-style:normal;font-size:11px;font-weight:800;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);border-radius:999px;padding:3px 7px}
+.nft .chip:empty{display:none}
+.nft.sel{outline:3px solid var(--red2);outline-offset:-3px}
+.nft.big{aspect-ratio:1/1.06}
+.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.big-nft{width:78%;max-width:300px;margin:6px auto 14px;display:block}
+.attrs div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.attrs span{color:var(--mute)}
+.reel .it img{width:84px;height:84px;border-radius:10px;object-fit:cover}
+.tg{display:flex;align-items:center;gap:12px}.tg .nft{width:84px;flex:none}.tg b{font:700 18px Oswald,sans-serif}
+.hint{color:var(--mute);font-size:13px;text-align:center}
 #toast{position:fixed;left:50%;top:calc(70px + var(--safe-t));transform:translateX(-50%);background:var(--txt);color:#0a0a0a;padding:10px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:90%;text-align:center}
 #toast.on{opacity:1}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="tgsg" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe680"/><stop offset=".5" stop-color="#ffbb2e"/><stop offset="1" stop-color="#ff8c00"/></linearGradient>
+<symbol id="tgstar" viewBox="0 0 24 24"><path d="M12 2.6l2.75 6.05 6.6.7-4.95 4.45 1.4 6.5L12 17.05 6.2 20.3l1.4-6.5L2.65 9.35l6.6-.7z" fill="url(#tgsg)" stroke="url(#tgsg)" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.2l1.8 4-3.9.2z" fill="#fff" opacity=".35"/></symbol>
+</defs></svg>
 <div class="top"><div class="brand">PenisUp</div><div class="bal"><span class="star">★</span><span id="bal">0</span></div></div>
 <div id="toast"></div>
 <main>
@@ -139,13 +174,18 @@ canvas{display:block;width:100%;background:var(--bg);border-radius:var(--r);bord
 
 <!-- Апгрейдер -->
 <section class="screen" id="s-upgrader">
-  <div class="head"><button class="back" data-go="games">‹</button><h2>Апгрейдер</h2></div><p class="sub">Чем ниже шанс, тем выше множитель.</p>
+  <div class="head"><button class="back" data-go="games">‹</button><h2>Апгрейдер</h2></div><p class="sub">Ставь ★ и подарки. Чем ниже шанс, тем круче приз.</p>
+  <div class="row"><button id="u-pick">Подарки в ставке: <b id="u-pickn">0</b></button><button id="u-tgt">Выбрать цель</button></div>
+  <div class="hint" id="u-stake" style="margin:10px 0 0"></div>
   <div class="dial">
     <div class="outer"></div><div class="outer b"></div><div class="arc" id="arc"></div>
     <div class="rot" id="rot"><i class="ptr"></i></div>
     <div class="core"><b id="u-ch">50.0%</b><span>Вероятность успеха</span><em id="u-mult">×2.00</em></div>
   </div>
   <input type="range" id="u-chance" min="1" max="90" step="0.1" value="50">
+  <div class="row q" id="u-xb"><button data-x="2">×2</button><button data-x="5">×5</button><button data-x="10">×10</button></div>
+  <div class="row q" id="u-pct"><button data-c="30">30%</button><button data-c="55">55%</button><button data-c="75">75%</button></div>
+  <div class="card" id="u-target" style="margin-top:12px"></div>
   <div class="out" id="u-out"></div>
   <button class="main" id="u-go">Апгрейд</button>
 </section>
@@ -217,15 +257,17 @@ canvas{display:block;width:100%;background:var(--bg);border-radius:var(--r);bord
     <div class="card" style="margin:0"><p class="lbl">Количество шаров</p><div class="row" id="pb-cnt" style="flex-wrap:wrap"></div></div>
   </div>
   <div class="row" style="margin:16px 0 8px"><h2 style="font-size:20px">Уровни наград</h2><span style="text-align:right;color:var(--mute)">10</span></div>
-  <div class="prize"><i>🔥</i><div><small>Главный приз</small><b>Chill Flame</b><small id="pb-prize-pts"></small></div><span class="s" id="pb-prize-s"></span></div>
+  <div class="prize"><div class="nft" style="--rc:#b46bff;width:64px;flex:none"><div class="img"><img src="https://nft.fragment.com/gift/chillflame-1.medium.jpg" data-slug="chillflame" onerror="imgFail(this)" alt=""></div></div><div><small>Главный приз</small><b>Chill Flame</b><small id="pb-prize-pts"></small></div><span class="s" id="pb-prize-s"></span></div>
   <div class="lv" id="pb-lv"></div>
 </section>
 
-<!-- Подарки -->
+<!-- Подарки и маркет -->
 <section class="screen" id="s-inv">
-  <div class="head"><h2>Мои подарки</h2></div><p class="sub" id="inv-sub"></p>
-  <div class="gifts" id="inv"></div>
-  <button class="main" id="inv-sellall" style="margin-top:14px;display:none">Продать всё</button>
+  <div class="head"><h2>Подарки</h2></div>
+  <div class="seg" id="inv-tabs"><button data-t="mine" class="on">Мои</button><button data-t="shop">Магазин</button><button data-t="players">Игроки</button></div>
+  <p class="sub" id="inv-sub"></p>
+  <div id="inv-body"></div>
+  <button class="main" id="inv-sellall" style="display:none;margin-top:14px">Продать всё</button>
 </section>
 
 <!-- Профиль -->
@@ -267,10 +309,40 @@ function setBal(v){ balance = v; $('#bal').textContent = v.toLocaleString('ru-RU
 let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),2200); }
 const getBet = () => parseInt($('#bet').value) || 0;
 const fmt = n => n.toLocaleString('ru-RU');
-const ST = '<span class="star">★</span>';
+const STAR_SVG = '<svg class="tgstar" viewBox="0 0 24 24"><use href="#tgstar"/></svg>';
+const ST = STAR_SVG;
+function starify(root){
+  if (!root || !root.nodeType) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => n.nodeValue.includes('★') && !(n.parentNode.closest && n.parentNode.closest('script,style,textarea,input')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const list = []; while (w.nextNode()) list.push(w.currentNode);
+  list.forEach(n => { const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/★/g, STAR_SVG); n.replaceWith(...sp.childNodes); });
+}
+new MutationObserver(ms => ms.forEach(m => { m.addedNodes.forEach(n => n.nodeType === 1 ? starify(n) : (n.nodeType === 3 && n.nodeValue.includes('★') && starify(n.parentNode))); if (m.type === 'characterData') starify(m.target.parentNode); }))
+  .observe(document.body, {childList:true, subtree:true, characterData:true});
 function out(id, text, cls){ const e=$(id); e.textContent=text; e.className='out ' + (cls||''); }
 function haptic(t){ try{ tg.HapticFeedback.notificationOccurred(t); }catch(e){} }
 const RC = {common:'#8d8d99', rare:'#4da3ff', epic:'#b46bff', legendary:'#ffc83d', mythic:'#ff4d5a'};
+const RL = {common:'Обычный', rare:'Редкий', epic:'Эпический', legendary:'Легендарный', mythic:'Мифический'};
+/* NFT-подарки Telegram: картинки с nft.fragment.com, при ошибке — заглушка */
+const NFT = 'https://nft.fragment.com/gift/';
+const GLYPH = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="8" y="21" width="32" height="20" rx="3"/><rect x="6" y="14" width="36" height="8" rx="2"/><path d="M24 14v27M24 14c-3-8-13-7-10-1 1.5 3 6 1 10 1zM24 14c3-8 13-7 10-1-1.5 3-6 1-10 1z"/></svg>';
+const numOf = seed => 1 + (((seed || 1) * 7919) % 300);
+function nftImg(g, seed, size){ return `<img loading="lazy" alt="" src="${NFT}${g.slug}-${numOf(seed)}.${size||'medium'}.jpg" data-slug="${g.slug}" onerror="imgFail(this)">`; }
+window.imgFail = im => {
+  if (!im.dataset.t){ im.dataset.t = 1; im.src = 'https://fragment.com/file/gifts/' + im.dataset.slug + '/thumb.webp'; return; }
+  const d = document.createElement('div'); d.className = 'glyph'; d.innerHTML = GLYPH; im.replaceWith(d);
+};
+function nftCard(g, o = {}){
+  const seed = o.seed || g.item_id || g.value;
+  return `<div class="nft ${o.cls||''}" style="--rc:${RC[g.rarity]}" ${o.attr||''}><div class="img">${nftImg(g, seed)}</div>
+    <i class="chip">${o.badge !== undefined ? o.badge : fmt(g.value) + ' ★'}</i><div class="cap"><b>${g.name}</b><span>#${numOf(seed)}</span></div></div>`;
+}
+function showGift(g, seed, actions){
+  modal(`<div class="head" style="justify-content:space-between"><h2>${g.name}</h2><button class="back" onclick="closeModal()">✕</button></div>
+    <div class="big-nft">${nftCard(g, {seed, cls:'big', badge:''})}</div>
+    <div class="attrs"><div><span>Модель</span><b>${g.name} #${numOf(seed)}</b></div><div><span>Редкость</span><b style="color:${RC[g.rarity]}">${RL[g.rarity]}</b></div><div><span>Стоимость</span><b>${fmt(g.value)} ★</b></div></div>
+    <div style="margin-top:14px;display:grid;gap:8px">${actions||''}</div>`);
+}
 
 /* ---------- навигация ---------- */
 const BETSCREENS = ['upgrader','plinko','mines','crash','coin'];
@@ -288,14 +360,17 @@ function show(name){
   if (name === 'cases') loadCases();
   if (name === 'inv') loadInv();
   if (name === 'pinball') pbInit();
+  if (name === 'upgrader') upInit();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go],#nav [data-s]'); if (b) show(b.dataset.go || b.dataset.s); });
 $('#betbar').onclick = e => {
   const k = e.target.dataset.b; if (!k) return; const v = getBet();
   $('#bet').value = k==='min' ? limits.min : k==='half' ? Math.max(limits.min, Math.floor(v/2)) : k==='x2' ? Math.min(limits.max, v*2) : Math.min(limits.max, balance);
 };
+$('#bet').addEventListener('input', () => { if (typeof upRefresh === 'function') upRefresh(); });
+$('#betbar').addEventListener('click', () => { if (typeof upRefresh === 'function') setTimeout(upRefresh, 0); });
 function group(sel, key, cb){ $(sel).onclick = e => { const b=e.target.closest('button'); if(!b) return; $$(sel+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); cb(b.dataset[key]); }; }
-function modal(html){ $('#sheet').innerHTML = html; $('#modal').classList.add('on'); }
+function modal(html){ $('#sheet').onclick = null; delete $('#sheet').dataset.busy; $('#sheet').innerHTML = html; $('#modal').classList.add('on'); }
 function closeModal(){ $('#modal').classList.remove('on'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 
@@ -315,25 +390,82 @@ $('#cf-go').onclick = async () => {
   btn.disabled = false;
 };
 
-/* ---------- Апгрейдер ---------- */
-let uRot = 0;
+/* ---------- Апгрейдер (★ + подарки, цель, пресеты) ---------- */
+let uRot = 0, upItems = [], upTarget = null, CATALOG = [];
+const uc = () => +$('#u-chance').value;
+const giftsSum = () => upItems.reduce((x, g) => x + g.value, 0);
+const upStake = () => getBet() + giftsSum();
+async function loadCatalog(){ if (!CATALOG.length) try { CATALOG = await api('gifts'); } catch(e){} }
+function uArc(c){ $('#arc').style.background = `conic-gradient(from 0deg, var(--win) 0 ${c}%, var(--red) ${c}% 100%)`; $('#u-ch').textContent = c.toFixed(1) + '%'; $('#u-mult').textContent = '×' + (100/c).toFixed(2); }
 function uDraw(){
-  const c = +$('#u-chance').value;
-  $('#arc').style.background = `conic-gradient(from 0deg, var(--win) 0 ${c}%, var(--red) ${c}% 100%)`;
-  $('#u-ch').textContent = c.toFixed(1) + '%'; $('#u-mult').textContent = '×' + (100/c).toFixed(2);
+  const c = uc(); uArc(c);
+  $$('#u-xb button').forEach(b => b.classList.toggle('on', !upTarget && Math.abs(100/+b.dataset.x - c) < .05));
+  $$('#u-pct button').forEach(b => b.classList.toggle('on', !upTarget && +b.dataset.c === c));
 }
-$('#u-chance').oninput = uDraw; uDraw();
+function upRefresh(){
+  const S = upStake(); let ok = S >= 1, html = '';
+  $('#u-pickn').textContent = upItems.length;
+  $('#u-stake').innerHTML = S < 1 ? 'Добавь ★ или подарки в ставку' : `Ставка: <b>${fmt(S)} ★</b>${upItems.length ? ` · подарки ${fmt(giftsSum())} ★ + баланс ${fmt(getBet())} ★` : ''}`;
+  $('#u-tgt').classList.toggle('on', !!upTarget);
+  if (upTarget){
+    const c = S / upTarget.value * 100;
+    if (S < 1) ok = false;
+    else if (c < 1){ ok = false; html = '<p class="hint">Ставка слишком мала для этой цели — добавь ★ или подарки (шанс растёт вместе со ставкой)</p>'; }
+    else if (c > 90){ ok = false; html = '<p class="hint">Шанс выше 90% — выбери цель подороже</p>'; }
+    else { $('#u-chance').value = Math.round(c*10)/10; }
+    html += `<div class="tg">${nftCard(upTarget, {seed: upTarget.value, badge: ''})}<div><p class="lbl" style="margin:0">Цель</p><b>${upTarget.name}</b><div>${fmt(upTarget.value)} ★</div><button id="u-clr" style="margin-top:8px;padding:6px 10px">Сбросить цель</button></div></div>`;
+  } else if (S >= 1){
+    const mult = Math.round(10000/uc())/100, T = Math.floor(S*mult + 1e-6);
+    let fit = null; if (upItems.length) CATALOG.forEach(g => { if (g.value <= T && (!fit || g.value > fit.value)) fit = g; });
+    html = fit
+      ? `<div class="tg">${nftCard(fit, {seed: fit.value, badge: ''})}<div><p class="lbl" style="margin:0">При успехе получишь</p><b>${fit.name}</b>${T - fit.value > 0 ? `<div>+ ${fmt(T - fit.value)} ★</div>` : ''}<div class="hint" style="text-align:left">всего ${fmt(T)} ★</div></div></div>`
+      : `<p class="lbl" style="margin:0 0 4px">При успехе получишь</p><b style="font:700 26px Oswald,sans-serif">${fmt(T)} ★</b>`;
+  } else html = '<p class="hint">Добавь ★ или подарки в ставку</p>';
+  $('#u-target').innerHTML = html; $('#u-go').disabled = !ok;
+  uDraw();
+}
+async function upInit(){ await loadCatalog(); upRefresh(); }
+$('#u-chance').oninput = () => { upTarget = null; upRefresh(); };
+$('#u-xb').onclick = e => { const b = e.target.closest('button'); if (!b) return; upTarget = null; $('#u-chance').value = 100 / +b.dataset.x; upRefresh(); };
+$('#u-pct').onclick = e => { const b = e.target.closest('button'); if (!b) return; upTarget = null; $('#u-chance').value = +b.dataset.c; upRefresh(); };
+$('#u-target').onclick = e => { if (e.target.closest('#u-clr')){ upTarget = null; upRefresh(); } };
+$('#u-pick').onclick = async () => {
+  let inv = []; try { inv = (await api('inventory')).items; } catch(e){ return; }
+  upItems = upItems.filter(g => inv.some(i => i.item_id === g.item_id));
+  const draw = () => {
+    modal(`<div class="head" style="justify-content:space-between"><h2>Подарки в ставку</h2><button class="back" onclick="closeModal()">✕</button></div>
+      ${inv.length ? `<div class="gifts">${inv.map(g => nftCard(g, {attr:`data-pk="${g.item_id}"`, cls: upItems.some(x => x.item_id === g.item_id) ? 'sel' : ''})).join('')}</div>` : '<p class="hint">Подарков пока нет — открой кейс или купи в маркете</p>'}
+      <button class="main" id="pk-ok" style="margin-top:14px">Готово · ${fmt(giftsSum())} ★</button>`);
+    $('#sheet').onclick = e => { const c = e.target.closest('[data-pk]');
+      if (c){ const g = inv.find(i => i.item_id === +c.dataset.pk), k = upItems.findIndex(x => x.item_id === g.item_id); k >= 0 ? upItems.splice(k, 1) : upItems.push(g); draw(); }
+      else if (e.target.id === 'pk-ok'){ closeModal(); upRefresh(); } };
+  };
+  draw();
+};
+$('#u-tgt').onclick = async () => {
+  await loadCatalog();
+  modal(`<div class="head" style="justify-content:space-between"><h2>Цель апгрейда</h2><button class="back" onclick="closeModal()">✕</button></div>
+    <p class="sub">Выбери подарок. Шанс = твоя ставка / цена цели. Добавляй ★ или подарки, чтобы шанс рос.</p>
+    <div class="gifts">${CATALOG.map(g => nftCard(g, {seed: g.value, attr:`data-tg="${g.id}"`})).join('')}</div>`);
+  $('#sheet').onclick = e => { const c = e.target.closest('[data-tg]'); if (!c) return; upTarget = CATALOG.find(g => g.id === c.dataset.tg); closeModal(); upRefresh(); };
+};
 $('#u-go').onclick = async () => {
   const btn = $('#u-go'); btn.disabled = true; out('#u-out', '');
+  const before = balance, bet = getBet();
   try {
-    const before = balance, d = await api('upgrader', {bet:getBet(), chance:+$('#u-chance').value}); setBal(before - getBet());
+    const d = await api('upgrader', {bet, chance: uc(), items: upItems.map(g => g.item_id), gift_id: upTarget ? upTarget.id : ''});
+    setBal(before - bet); uArc(d.chance);
     uRot = (Math.floor(uRot/360) + 5) * 360 + d.pos * 3.6;
     $('#rot').style.transform = `rotate(${uRot}deg)`;
     await sleep(3300); setBal(d.balance);
-    out('#u-out', d.win ? `Успех! +${fmt(d.payout - getBet())} ★` : `Не вышло. −${fmt(getBet())} ★`, d.win?'w':'l');
-    haptic(d.win?'success':'error');
+    if (d.win){
+      out('#u-out', d.gift ? `Успех! ${d.gift.name}${d.payout ? ' + ' + fmt(d.payout) + ' ★' : ''}` : `Успех! +${fmt(d.payout - bet)} ★`, 'w');
+      if (d.gift) showGift(d.gift, d.gift.item_id, '<button class="main" onclick="closeModal()">Отлично</button>');
+    } else out('#u-out', 'Не вышло. Ставка сгорела', 'l');
+    haptic(d.win ? 'success' : 'error');
+    upItems = []; if (upTarget && !d.win) {} 
   } catch(e){}
-  btn.disabled = false;
+  upRefresh();
 };
 
 /* ---------- Плинко (несколько шаров) ---------- */
@@ -484,7 +616,7 @@ async function loadCases(){
   $('#cases').innerHTML = CASES.map(c => `<button class="case" data-case="${c.id}" style="--c:${c.color}"><i>${c.emoji}</i><b>${c.name}</b><span class="price">${fmt(c.price)} ${ST}</span></button>`).join('');
 }
 $('#cases').onclick = e => { const b = e.target.closest('[data-case]'); if (b) openCaseSheet(CASES.find(c => c.id === b.dataset.case)); };
-function giftHtml(g, big){ return `<div class="gift ${big?'big':''}" style="--rc:${RC[g.rarity]}"><i>${g.emoji}</i><small>${g.name}</small><div class="v">${fmt(g.value)} ★</div></div>`; }
+function giftHtml(g, big){ return nftCard(g, {seed: g.item_id || g.value, cls: big ? 'big' : ''}); }
 function openCaseSheet(c){
   modal(`<div class="head" style="justify-content:space-between"><h2>${c.emoji} ${c.name}</h2><button class="back" onclick="closeModal()">✕</button></div>
     <p class="sub">В кейсе ${c.items.length} подарков</p>
@@ -500,7 +632,7 @@ function openCaseSheet(c){
     try {
       const before = balance, d = await api('cases/open', {case_id:c.id, count:n}); setBal(before - c.price*n);
       const win = d.drops[0], strip = [];
-      for (let i=0;i<32;i++) strip.push(i === 26 ? win.emoji : c.items[Math.floor(Math.random()*c.items.length)].emoji);
+      for (let i=0;i<32;i++) strip.push(i === 26 ? nftImg(win, win.item_id, 'small') : nftImg(c.items[Math.floor(Math.random()*c.items.length)], Math.floor(Math.random()*500), 'small'));
       $('#reel-box').innerHTML = `<div class="reel"><div class="tr" id="tr">${strip.map(x => `<div class="it">${x}</div>`).join('')}</div></div>`;
       const tr = $('#tr'), w = $('.reel').clientWidth; tr.style.transform = 'translateX(0)';
       await sleep(50); tr.style.transform = `translateX(${-(26*92 + 46 - w/2 + (Math.random()*50-25))}px)`;
@@ -514,17 +646,51 @@ function openCaseSheet(c){
   };
 }
 
-/* ---------- Подарки ---------- */
+/* ---------- Подарки + маркет ---------- */
+let invTab = 'mine', rarF = 'all', INV = [], MK = [];
+$('#inv-tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; invTab = b.dataset.t;
+  $$('#inv-tabs button').forEach(x => x.classList.toggle('on', x === b)); loadInv(); };
+const rarBar = () => `<div class="fl" id="rf">${['all','common','rare','epic','legendary','mythic'].map(r => `<button data-r="${r}" class="${r===rarF?'on':''}">${r==='all'?'Все':RL[r]}</button>`).join('')}</div>`;
+const rarOk = g => rarF === 'all' || g.rarity === rarF;
 async function loadInv(){
+  const body = $('#inv-body'); $('#inv-sellall').style.display = 'none';
   try {
-    const d = await api('inventory'), tot = d.items.reduce((s,g) => s + g.value, 0);
-    $('#inv-sub').textContent = d.items.length ? `${d.items.length} шт. · стоимость ${fmt(tot)} ★` : 'Пока пусто — открой кейс!';
-    $('#inv').innerHTML = d.items.map(g => `<button class="gift" data-sell="${g.item_id}" style="--rc:${RC[g.rarity]}"><i>${g.emoji}</i><small>${g.name}</small><div class="v">${fmt(g.value)} ★</div></button>`).join('');
-    $('#inv-sellall').style.display = d.items.length ? '' : 'none';
+    if (invTab === 'mine'){
+      INV = (await api('inventory')).items; const tot = INV.reduce((s,g) => s + g.value, 0);
+      $('#inv-sub').textContent = INV.length ? `${INV.length} шт. · стоимость ${fmt(tot)} ★` : 'Пока пусто — открой кейс или купи в маркете';
+      body.innerHTML = `<div class="gifts">${INV.map(g => nftCard(g, {attr:`data-k="inv:${g.item_id}"`})).join('')}</div>`;
+      $('#inv-sellall').style.display = INV.length ? '' : 'none';
+    } else if (invTab === 'shop'){
+      await loadCatalog(); $('#inv-sub').textContent = 'Магазин PenisUp: любой подарок за звёзды. Продать обратно можно за его стоимость.';
+      body.innerHTML = rarBar() + `<div class="gifts">${CATALOG.filter(rarOk).map(g => nftCard(g, {seed: g.value, badge: fmt(g.price) + ' ★', attr:`data-k="shop:${g.id}"`})).join('')}</div>`;
+    } else {
+      MK = (await api('market')).items; $('#inv-sub').textContent = 'Лоты игроков. Комиссия продавца 5%.';
+      const list = MK.filter(rarOk);
+      body.innerHTML = rarBar() + (list.length ? `<div class="gifts">${list.map(g => nftCard(g, {seed: g.listing_id + 50000, badge: fmt(g.price) + ' ★', attr:`data-k="mk:${g.listing_id}"`})).join('')}</div>` : '<p class="hint">Лотов пока нет. Выставь свой подарок из раздела «Мои».</p>');
+    }
   } catch(e){}
 }
-$('#inv').onclick = async e => { const b = e.target.closest('[data-sell]'); if (!b) return;
-  try { const r = await api('inventory/sell', {items:[+b.dataset.sell]}); toast(`Продано: +${fmt(r.total)} ★`); loadInv(); } catch(e){} };
+$('#inv-body').onclick = e => {
+  const r = e.target.closest('#rf button'); if (r){ rarF = r.dataset.r; loadInv(); return; }
+  const c = e.target.closest('[data-k]'); if (!c) return; const [t, id] = c.dataset.k.split(':');
+  if (t === 'inv'){ const g = INV.find(x => x.item_id === +id); if (g) openInv(g); }
+  else if (t === 'shop'){ const g = CATALOG.find(x => x.id === id);
+    showGift(g, g.value, `<button class="main" id="act-buy">Купить за ${fmt(g.price)} ★</button>`);
+    $('#act-buy').onclick = async () => { try { await api('shop/buy', {gift_id: g.id}); toast(`Куплено: ${g.name}`); haptic('success'); closeModal(); } catch(e){} }; }
+  else if (t === 'mk'){ const g = MK.find(x => x.listing_id === +id); if (!g) return;
+    showGift(g, g.listing_id + 50000, g.mine ? '<button class="main" id="act-cancel">Снять с продажи</button>' : `<div class="hint">Продавец: ${g.seller}</div><button class="main" id="act-buy">Купить за ${fmt(g.price)} ★</button>`);
+    const ab = $('#act-buy'), ac = $('#act-cancel');
+    if (ab) ab.onclick = async () => { try { await api('market/buy', {listing_id: g.listing_id}); toast(`Куплено: ${g.name}`); haptic('success'); closeModal(); loadInv(); } catch(e){ loadInv(); } };
+    if (ac) ac.onclick = async () => { try { await api('market/cancel', {listing_id: g.listing_id}); toast('Лот снят'); closeModal(); loadInv(); } catch(e){} }; }
+};
+function openInv(g){
+  showGift(g, g.item_id, `<button class="main" id="act-sell">Продать за ${fmt(g.value)} ★</button>
+    <button id="act-up">В апгрейдер</button>
+    <div class="row"><input type="number" id="act-price" inputmode="numeric" placeholder="Цена в маркете, ★" value="${Math.round(g.value*1.1)}"><button id="act-list">Выставить</button></div>`);
+  $('#act-sell').onclick = async () => { try { const r = await api('inventory/sell', {items:[g.item_id]}); toast(`Продано: +${fmt(r.total)} ★`); closeModal(); loadInv(); } catch(e){} };
+  $('#act-up').onclick = () => { if (!upItems.some(x => x.item_id === g.item_id)) upItems.push(g); closeModal(); show('upgrader'); };
+  $('#act-list').onclick = async () => { try { await api('market/list', {item_id: g.item_id, price: parseInt($('#act-price').value) || 0}); toast('Лот выставлен'); closeModal(); loadInv(); } catch(e){} };
+}
 $('#inv-sellall').onclick = async () => { try { const r = await api('inventory/sell', {}); toast(`Продано всё: +${fmt(r.total)} ★`); loadInv(); } catch(e){} };
 
 /* ---------- Пинбол ---------- */
@@ -622,7 +788,7 @@ $('#pb-go').onclick = async () => {
 async function loadMe(){
   try {
     me = await api('me'); $('#ref-txt').textContent = `Вы оба получите по ${me.ref_bonus} ★. Приглашено: ${me.ref_count}.`;
-    const h = await api('history'), names = {coinflip:'Монета',upgrader:'Апгрейдер',plinko:'Плинко',mines:'Мины',crash:'Краш',case:'Кейс',pinball:'Пинбол',sell:'Продажа',welcome:'Бонус',promo:'Промокод',invited:'Реферал',invited_by:'Реферал',balance:'Админ',gift:'Подарок'};
+    const h = await api('history'), names = {coinflip:'Монета',upgrader:'Апгрейдер',plinko:'Плинко',mines:'Мины',crash:'Краш',case:'Кейс',pinball:'Пинбол',sell:'Продажа',welcome:'Бонус',shop_buy:'Покупка',list:'Лот',buy:'Покупка',sold:'Продан лот',promo:'Промокод',invited:'Реферал',invited_by:'Реферал',balance:'Админ',gift:'Подарок'};
     $('#hist').innerHTML = h.items.map(r => { const d=r.details||{};
       let net = r.type==='lose' ? -(d.bet||0) : r.type==='win' ? r.amount-(d.bet||0) : r.amount;
       return `<div><span>${names[r.game]||r.game}</span><span class="${net>=0?'p':'m'}">${net>=0?'+':''}${fmt(net)} ★</span></div>`; }).join('') || '<div>Пока пусто</div>';
@@ -632,6 +798,7 @@ $('#promo-go').onclick = async () => { try { const d = await api('promo', {code:
 $('#ref-copy').onclick = async () => { if(!me) return; try { await navigator.clipboard.writeText(me.ref_link); toast('Ссылка скопирована'); } catch(e){ toast(me.ref_link); } };
 $('#ref-share').onclick = () => { if(!me) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(me.ref_link) + '&text=' + encodeURIComponent('Заходи в PenisUp!'); tg ? tg.openTelegramLink(u) : window.open(u); };
 
+starify(document.body);
 api('me').then(d => { me = d; limits = {min:d.min_bet, max:d.max_bet}; $('#bet').value = Math.max(d.min_bet, 100); }).catch(()=>{});
 </script>
 </body>

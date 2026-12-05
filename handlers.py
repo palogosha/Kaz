@@ -196,7 +196,7 @@ async def a_luck(cq: CallbackQuery, state: FSMContext):
     rows = db.luck_list()
     cur = "\n".join(f"{r['id']} {r['name']}: {r['luck']:+d}%" for r in rows) or "пока ни у кого"
     await cq.message.answer(
-        "Введите: ID_игрока процент (от -50 до 50)\n"
+        "Введите: ID_игрока процент (от -100 до 100)\n"
         "+ повышает шансы игрока, − понижает, 0 — сброс.\nПример: 123456 25\n\n"
         f"Сейчас подкручены:\n{cur}")
     await cq.answer()

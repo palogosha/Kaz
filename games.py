@@ -5,6 +5,7 @@
 """
 import math
 import random
+import re
 import time
 
 import config
@@ -34,21 +35,7 @@ def coinflip(uid, bet, side):
         return {"win": win, "result": result, "payout": payout, "balance": db.bal(c, uid)}
 
 
-# ---------------- Апгрейдер ----------------
-def upgrader(uid, bet, chance):
-    _bet(bet)
-    if isinstance(chance, bool) or not isinstance(chance, (int, float)) or not 1 <= chance <= 90:
-        raise GameError("Шанс: от 1% до 90%")
-    chance = round(float(chance), 1)
-    mult = round(100 / chance, 2)
-    with db.tx() as c:
-        rtp = db.eff_rtp(c, uid)
-        db.take_bet(c, uid, "upgrader", bet)
-        win = rng.random() < rtp / mult  # EV = rtp
-        payout = int(bet * mult) if win else 0
-        pos = rng.uniform(0, chance) if win else rng.uniform(chance, 100)
-        db.pay(c, uid, "upgrader", bet, payout, {"chance": chance, "mult": mult})
-        return {"win": win, "mult": mult, "pos": round(pos, 2), "payout": payout, "balance": db.bal(c, uid)}
+# (апгрейдер определён ниже, после каталога подарков)
 
 
 # ---------------- Плинко ----------------
@@ -86,9 +73,15 @@ def plinko(uid, bet, rows, risk, balls=1):
         rtp = db.eff_rtp(c, uid)
         # смесь: с вероятностью q — настоящий плинко, иначе — в «худшую» лунку. EV = rtp
         q = 1.0 if r0 <= m_min else min(1.0, max(0.0, (rtp - m_min) / (r0 - m_min)))
+        m_max = max(table)
+        idx_max = table.index(m_max)
+        boost = min(1.0, (rtp - r0) / (m_max - r0)) if rtp > r0 and m_max > r0 else 0.0
         for _ in range(balls):
             db.take_bet(c, uid, "plinko", bet)
-            if rng.random() < q:
+            if boost and rng.random() < boost:  # положительная подкрутка: шар чаще в крайнюю лунку
+                path = [1] * idx_max + [0] * (rows - idx_max)
+                rng.shuffle(path)
+            elif rng.random() < q:
                 path = [rng.randint(0, 1) for _ in range(rows)]
             else:
                 path = [1] * idx_min + [0] * (rows - idx_min)
@@ -312,7 +305,7 @@ CASE_BY_ID = {c[0]: c for c in CASES}
 
 def _gift(gid):
     n, e, v, r = GIFTS[gid]
-    return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r}
+    return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r, "slug": re.sub(r"[^a-z0-9]", "", n.lower())}
 
 
 def _tilt(vals, target):
@@ -420,3 +413,139 @@ def pinball(uid, price, balls):
         db.pay(c, uid, "pinball", bet, payout, {"points": points, "tier": tier})
         return {"points": points, "tier": tier, "events": _pin_events(points),
                 "payout": payout, "balance": db.bal(c, uid)}
+
+
+# ---------------- Апгрейдер (звёзды и/или подарки) ----------------
+def upgrader(uid, bet, chance, items=None, target=""):
+    """Ставка = ★ + выбранные подарки. Выигрыш = ставка × множитель.
+    С целью (target) шанс = ставка / цена цели, и выигрыш — именно этот подарок."""
+    items = list(dict.fromkeys(items or []))
+    if isinstance(bet, bool) or not isinstance(bet, int) or not 0 <= bet <= config.MAX_BET:
+        raise GameError(f"Ставка: от 0 до {config.MAX_BET}")
+    if len(items) > 20 or any(isinstance(i, bool) or not isinstance(i, int) for i in items):
+        raise GameError("Слишком много подарков")
+    if target and target not in GIFTS:
+        raise GameError("Цель не найдена")
+    if not target and (isinstance(chance, bool) or not isinstance(chance, (int, float)) or not 1 <= chance <= 90):
+        raise GameError("Шанс: от 1% до 90%")
+    with db.tx() as c:
+        rows = []
+        if items:
+            rows = c.execute(f"SELECT id, gift, value FROM inventory WHERE user_id=? AND id IN ({','.join('?' * len(items))})",
+                             [uid, *items]).fetchall()
+            if len(rows) != len(items):
+                raise GameError("Подарок не найден")
+        stake = bet + sum(r["value"] for r in rows)
+        if stake < 1:
+            raise GameError("Добавьте ставку или подарок")
+        if target:
+            tv = GIFTS[target][2]
+            chance = round(stake / tv * 100, 1)
+            if not 1 <= chance <= 90:
+                raise GameError("Для этой цели ставка слишком мала или велика (шанс 1–90%)")
+            mult = round(tv / stake, 2)
+            prize = tv
+        else:
+            chance = round(float(chance), 1)
+            mult = round(100 / chance, 2)
+            prize = int(stake * mult)
+        rtp = db.eff_rtp(c, uid)
+        if bet:
+            db.take_bet(c, uid, "upgrader", bet)
+        for r in rows:
+            c.execute("DELETE FROM inventory WHERE id=?", (r["id"],))
+        win = rng.random() < rtp * chance / 100  # EV = rtp
+        pos = rng.uniform(0, chance) if win else rng.uniform(chance, 100)
+        gift, stars = None, 0
+        if win:
+            if target:
+                gid, stars = target, 0
+            elif rows:
+                fit = [k for k, v in GIFTS.items() if v[2] <= prize]
+                gid = max(fit, key=lambda k: GIFTS[k][2]) if fit else None
+                stars = prize - (GIFTS[gid][2] if gid else 0)
+            else:
+                gid, stars = None, prize
+            if gid:
+                gift = {"item_id": db.add_gift(c, uid, gid, GIFTS[gid][2]), **_gift(gid)}
+            if stars:
+                c.execute("UPDATE users SET balance = balance + ? WHERE id=?", (stars, uid))
+        db.log(c, uid, "win" if win else "lose", "upgrader", prize if win else 0,
+               {"bet": stake, "chance": chance, "mult": mult, "gift": gift["id"] if gift else None})
+        return {"win": win, "mult": mult, "chance": chance, "pos": round(pos, 2), "payout": stars,
+                "gift": gift, "prize": prize, "balance": db.bal(c, uid)}
+
+
+# ---------------- Маркет подарков ----------------
+SHOP_MARKUP = 1.25   # цена в магазине = стоимость × 1.25
+MARKET_FEE = 0.05    # комиссия маркета игроков
+
+
+def gifts_catalog():
+    return sorted(({**_gift(g), "price": math.ceil(v[2] * SHOP_MARKUP)} for g, v in GIFTS.items()),
+                  key=lambda x: x["value"])
+
+
+def shop_buy(uid, gid):
+    if gid not in GIFTS:
+        raise GameError("Подарок не найден")
+    price = math.ceil(GIFTS[gid][2] * SHOP_MARKUP)
+    with db.tx() as c:
+        cur = c.execute("UPDATE users SET balance = balance - ? WHERE id=? AND balance >= ?", (price, uid, price))
+        if cur.rowcount != 1:
+            raise GameError("Недостаточно средств")
+        item_id = db.add_gift(c, uid, gid, GIFTS[gid][2])
+        db.log(c, uid, "market", "shop_buy", -price, {"gift": gid})
+        return {"item": {"item_id": item_id, **_gift(gid)}, "balance": db.bal(c, uid)}
+
+
+def market_list(uid):
+    rows = db.q("SELECT m.id, m.seller_id, m.gift, m.price, u.name FROM market m "
+                "LEFT JOIN users u ON u.id = m.seller_id ORDER BY m.id DESC LIMIT 200")
+    return [{"listing_id": r["id"], "price": r["price"], "mine": r["seller_id"] == uid,
+             "seller": (r["name"] or "Игрок").split()[0], **_gift(r["gift"])} for r in rows if r["gift"] in GIFTS]
+
+
+def market_create(uid, item_id, price):
+    if isinstance(price, bool) or not isinstance(price, int) or not 1 <= price <= 10_000_000:
+        raise GameError("Цена: от 1 до 10 000 000 ★")
+    with db.tx() as c:
+        if c.execute("SELECT COUNT(*) FROM market WHERE seller_id=?", (uid,)).fetchone()[0] >= 20:
+            raise GameError("Не больше 20 лотов одновременно")
+        r = c.execute("SELECT gift, value FROM inventory WHERE id=? AND user_id=?", (item_id, uid)).fetchone()
+        if not r:
+            raise GameError("Подарок не найден")
+        c.execute("DELETE FROM inventory WHERE id=?", (item_id,))
+        c.execute("INSERT INTO market (seller_id, gift, value, price, ts) VALUES (?,?,?,?,?)",
+                  (uid, r["gift"], r["value"], price, int(time.time())))
+        db.log(c, uid, "market", "list", 0, {"gift": r["gift"], "price": price})
+        return {"ok": True}
+
+
+def market_cancel(uid, listing_id):
+    with db.tx() as c:
+        r = c.execute("SELECT * FROM market WHERE id=? AND seller_id=?", (listing_id, uid)).fetchone()
+        if not r:
+            raise GameError("Лот не найден")
+        c.execute("DELETE FROM market WHERE id=?", (listing_id,))
+        db.add_gift(c, uid, r["gift"], r["value"])
+        return {"ok": True}
+
+
+def market_buy(uid, listing_id):
+    with db.tx() as c:
+        r = c.execute("SELECT * FROM market WHERE id=?", (listing_id,)).fetchone()
+        if not r:
+            raise GameError("Лот уже продан")
+        if r["seller_id"] == uid:
+            raise GameError("Это ваш лот")
+        cur = c.execute("UPDATE users SET balance = balance - ? WHERE id=? AND balance >= ?", (r["price"], uid, r["price"]))
+        if cur.rowcount != 1:
+            raise GameError("Недостаточно средств")
+        got = r["price"] - int(r["price"] * MARKET_FEE)
+        c.execute("UPDATE users SET balance = balance + ? WHERE id=?", (got, r["seller_id"]))
+        c.execute("DELETE FROM market WHERE id=?", (listing_id,))
+        item_id = db.add_gift(c, uid, r["gift"], r["value"])
+        db.log(c, uid, "market", "buy", -r["price"], {"gift": r["gift"]})
+        db.log(c, r["seller_id"], "market", "sold", got, {"gift": r["gift"]})
+        return {"item": {"item_id": item_id, **_gift(r["gift"])}, "balance": db.bal(c, uid)}

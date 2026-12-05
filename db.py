@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS inventory (
     ts INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_inv_user ON inventory (user_id);
+CREATE TABLE IF NOT EXISTS market (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_id INTEGER NOT NULL,
+    gift TEXT NOT NULL,
+    value INTEGER NOT NULL,
+    price INTEGER NOT NULL,
+    ts INTEGER
+);
 CREATE TABLE IF NOT EXISTS referrals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     referrer_id INTEGER NOT NULL,
@@ -256,14 +264,14 @@ def recent_logs(limit=20, uid=None, hide_bets=False):
 
 
 # ---------- подкрутка (только админ, клиенту не отдаётся) ----------
-LUCK_MAX = 50
+LUCK_MAX = 100
 
 
 def eff_rtp(c, uid) -> float:
     """Глобальный RTP с поправкой на персональную подкрутку игрока (%)."""
     r = c.execute("SELECT luck FROM users WHERE id=?", (uid,)).fetchone()
     luck = r["luck"] if r else 0
-    return min(1.6, max(0.2, get_rtp() * (1 + luck / 100)))
+    return min(2.0, max(0.2, get_rtp() * (1 + luck / 100)))
 
 
 def set_luck(uid, pct):

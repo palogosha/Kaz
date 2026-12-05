@@ -66,6 +66,9 @@ class Bet(BaseModel):
     count: int = 1
     price: int = 0
     items: list[int] | None = None
+    listing_id: int = 0
+    gift_id: str = ""
+    item_id: int = 0
 
 
 @app.get("/api/me")
@@ -99,7 +102,7 @@ def coinflip(b: Bet, uid: int = Depends(auth)):
 
 @app.post("/api/upgrader")
 def upgrader(b: Bet, uid: int = Depends(auth)):
-    return games.upgrader(uid, b.bet, b.chance)
+    return games.upgrader(uid, b.bet, b.chance, b.items, b.gift_id)
 
 
 @app.get("/api/plinko/config")
@@ -176,6 +179,36 @@ def pinball_cfg(uid: int = Depends(auth)):
 @app.post("/api/pinball/launch")
 def pinball_launch(b: Bet, uid: int = Depends(auth)):
     return games.pinball(uid, b.price, b.balls)
+
+
+@app.get("/api/gifts")
+def gifts(uid: int = Depends(auth)):
+    return games.gifts_catalog()
+
+
+@app.post("/api/shop/buy")
+def shop_buy(b: Bet, uid: int = Depends(auth)):
+    return games.shop_buy(uid, b.gift_id)
+
+
+@app.get("/api/market")
+def market(uid: int = Depends(auth)):
+    return {"items": games.market_list(uid)}
+
+
+@app.post("/api/market/list")
+def market_list(b: Bet, uid: int = Depends(auth)):
+    return games.market_create(uid, b.item_id, b.price)
+
+
+@app.post("/api/market/cancel")
+def market_cancel(b: Bet, uid: int = Depends(auth)):
+    return games.market_cancel(uid, b.listing_id)
+
+
+@app.post("/api/market/buy")
+def market_buy(b: Bet, uid: int = Depends(auth)):
+    return games.market_buy(uid, b.listing_id)
 
 
 BASE = os.path.dirname(os.path.abspath(__file__))
