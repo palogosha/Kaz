@@ -303,6 +303,19 @@ input[type=range]{margin:6px 0 0;height:22px}
 .feed .fd small{color:var(--mute);font-size:12px;font-weight:600}
 .feed .fd .r{font-weight:800;white-space:nowrap}.feed .fd .r.p{color:var(--win)}.feed .fd .r.m{color:var(--lose)}
 .feed .fd .cd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+/* ===== 3D-кейс ===== */
+.ca{aspect-ratio:240/224;filter:drop-shadow(0 10px 16px color-mix(in srgb,var(--c) 38%,transparent));animation:caFloat calc(4.2s / var(--spd,1)) ease-in-out infinite}
+.ca .gi{width:29%;border-radius:11px;box-shadow:0 5px 12px rgba(0,0,0,.6),0 0 16px color-mix(in srgb,var(--c) 55%,transparent);animation:giBob calc(3.1s / var(--spd,1)) ease-in-out infinite}
+.ca .gi.a{left:12%;top:25%;transform:rotate(-9deg);animation-delay:-.8s}
+.ca .gi.b{left:35.5%;top:10%;z-index:2}
+.ca .gi.d{left:58.5%;top:24%;transform:rotate(8deg);animation-delay:-1.7s}
+.ca .beam{animation:beam calc(2.6s / var(--spd,1)) ease-in-out infinite alternate}
+.case:active .ca{transform:translateY(-4px) scale(1.04)}.ca{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes caFloat{50%{translate:0 -3px}}
+@keyframes giBob{50%{translate:0 -3px}}
+@keyframes beam{from{opacity:.4}to{opacity:1}}
+.cas-big{width:72%}
+@media (max-height:700px){.cas-big{width:56%}}
 </style>
 </head>
 <body>
@@ -826,26 +839,53 @@ crDraw(0,1,false);
 
 /* ---------- Кейсы ---------- */
 let CASES = [];
+function shade(hex, a){
+  const n = parseInt(hex.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255];
+  return '#' + ch.map(v => Math.round(a < 0 ? v * (1 + a) : v + (255 - v) * a).toString(16).padStart(2, '0')).join('');
+}
+/* Кейс как на референсе: открытый жёсткий кейс в 3D — вспененная крышка, внутри подарки, защёлки, ребристая лицевая и боковая грани.
+   Три слоя: .bk (крышка и дно изнутри) → .gi (настоящие NFT) → .fr (передняя и боковая стенки). */
 function caseArt(c){
-  const its = c.items.slice(-3).reverse(), pos = ['a','b','d'];
-  const gi = its.map((g,i) => `<div class="gi ${pos[i]}">${nftImg(g, g.value, 'small')}</div>`).join('');
-  const dk = p => `color-mix(in srgb,var(--c) ${p}%,#000)`;
-  const pat = '<pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.2" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".8"/></pattern><linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity=".02"/></linearGradient>';
-  const latch = x => `<rect x="${x}" y="96" width="24" height="30" rx="5" style="fill:${dk(48)};stroke:#000;stroke-opacity:.55;stroke-width:1.5"/><rect x="${x+4}" y="102" width="16" height="9" rx="2" fill="#fff" opacity=".3"/><rect x="${x+9}" y="114" width="6" height="8" rx="2" fill="#000" opacity=".45"/>`;
-  return `<div class="ca"><svg class="bk" viewBox="0 0 200 176"><defs>${pat}</defs>
-    <path d="M36 3H164Q174 3 176 13L195 104H5L24 13Q26 3 36 3Z" style="fill:${dk(42)};stroke:${dk(80)};stroke-width:2"/>
-    <path d="M47 14H153L172 98H28Z" fill="#090910"/><path d="M47 14H153L172 98H28Z" fill="url(#hx)"/><path d="M47 14H153L172 98H28Z" fill="url(#ray)"/>
-    <path d="M60 14H92L62 98H28Z" fill="#fff" opacity=".06"/><path d="M120 14H134L116 98H98Z" fill="#fff" opacity=".05"/>
-    <path d="M8 100H192L198 126H2Z" style="fill:${dk(20)}"/><path d="M8 100H192L198 126H2Z" fill="url(#hx)"/></svg>
-    ${gi}
-    <svg class="fr" viewBox="0 0 200 176">
-    <rect x="3" y="106" width="194" height="66" rx="13" style="fill:${dk(64)};stroke:${dk(34)};stroke-width:2"/>
-    <rect x="3" y="106" width="194" height="66" rx="13" fill="url(#gl)"/>
-    <path d="M66 128V166M134 128V166" stroke="#000" stroke-opacity=".26" stroke-width="3"/>
-    ${latch(24)}${latch(152)}
-    <rect x="80" y="97" width="40" height="17" rx="8" style="fill:${dk(44)};stroke:#000;stroke-opacity:.55;stroke-width:1.5"/><rect x="87" y="101" width="26" height="8" rx="4" fill="#000" opacity=".55"/>
-    <circle cx="100" cy="136" r="7" fill="#000" opacity=".3"/><circle cx="100" cy="136" r="4" fill="#fff" opacity=".35"/>
-    <text x="190" y="163" text-anchor="end" font-family="Oswald,sans-serif" font-weight="700" font-size="15" font-style="italic" transform="rotate(-6 150 155)" fill="#fff" stroke="#000" stroke-opacity=".4" stroke-width=".6">PENISUP</text></svg></div>`;
+  const id = 'k' + c.id, col = c.color, its = c.items.slice(-3).reverse(), pos = ['b','a','d'];
+  const gi = its.map((g, i) => `<div class="gi ${pos[i]}">${nftImg(g, g.value, 'small')}</div>`).join('');
+  const S = a => shade(col, a), TR = 'translate(0,14)';
+  const latch = x => `<g transform="translate(${x} 0)"><rect x="0" y="3" width="23" height="30" rx="5" fill="${S(-.62)}" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>
+      <rect x="3" y="6" width="17" height="13" rx="3" fill="url(#${id}m)" stroke="#2c3240" stroke-width=".8"/><rect x="5" y="8" width="13" height="3" rx="1.5" fill="#fff" opacity=".55"/>
+      <rect x="7" y="21" width="9" height="9" rx="2.5" fill="${S(-.8)}"/><circle cx="11.5" cy="25.5" r="1.6" fill="#fff" opacity=".35"/></g>`;
+  const defs = `<defs>
+    <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S(.12)}"/><stop offset=".5" stop-color="${S(-.18)}"/><stop offset="1" stop-color="${S(-.55)}"/></linearGradient>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${S(-.5)}"/><stop offset="1" stop-color="${S(-.78)}"/></linearGradient>
+    <linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fc"/><stop offset="1" stop-color="#6f778a"/></linearGradient>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#35e06b"/><stop offset="1" stop-color="#ff3b4e"/></linearGradient>
+    <linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${id}g"><stop offset="0" stop-color="${S(.45)}" stop-opacity=".9"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>
+    <pattern id="${id}h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="skewY(8)"><rect width="9" height="9" fill="${S(-.7)}"/>
+      <circle cx="4.5" cy="4.5" r="3.4" fill="${S(-.4)}"/><circle cx="3.6" cy="3.6" r="1.7" fill="#fff" opacity=".13"/></pattern>
+    <clipPath id="${id}c"><polygon points="74,-8 196,10 214,98 86,80"/></clipPath></defs>`;
+  const back = `<svg class="bk" viewBox="0 0 240 224">${defs}<g transform="${TR}">
+    <ellipse cx="118" cy="196" rx="106" ry="14" fill="#000" opacity=".5"/>
+    <ellipse class="beam" cx="120" cy="66" rx="118" ry="76" fill="url(#${id}g)" opacity=".55"/>
+    <polygon points="66,-12 204,8 216,98 84,80" fill="${S(-.22)}" stroke="${S(.2)}" stroke-width="1.4" stroke-linejoin="round"/>
+    <polygon points="74,-8 196,10 214,98 86,80" fill="url(#${id}h)"/><polygon points="74,-8 196,10 214,98 86,80" fill="url(#${id}l)"/>
+    <g clip-path="url(#${id}c)"><polygon points="76,-8 98,-5 80,60 52,54" fill="url(#${id}r)" opacity=".5"/><polygon points="176,6 196,9 214,98 196,96" fill="url(#${id}r)" opacity=".4"/></g>
+    <polygon points="22,112 150,130 214,98 86,80" fill="${S(-.82)}"/><polygon points="22,112 150,130 214,98 86,80" fill="url(#${id}h)" opacity=".8"/>
+    <polygon points="22,112 150,130 214,98 86,80" fill="${col}" opacity=".16"/></g></svg>`;
+  const front = `<svg class="fr" viewBox="0 0 240 224">${defs}<g transform="${TR}">
+    <g transform="matrix(1 -.5 0 1 150 130)"><rect width="64" height="64" rx="2" fill="url(#${id}s)"/><rect width="64" height="6" fill="#fff" opacity=".16"/>
+      <path d="M0 22H64M0 37H64" stroke="#000" stroke-opacity=".28" stroke-width="2"/><rect x="52" y="8" width="9" height="46" rx="3" fill="#000" opacity=".22"/>
+      <text x="6" y="57" font-family="Oswald,sans-serif" font-weight="700" font-style="italic" font-size="15" fill="url(#${id}b)" stroke="#000" stroke-opacity=".55" stroke-width=".7" paint-order="stroke">PENISUP</text></g>
+    <g transform="translate(22 112) matrix(1 .1406 0 1 0 0)">
+      <rect width="128" height="64" rx="3" fill="url(#${id}f)" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
+      <rect width="128" height="7" rx="3" fill="#fff" opacity=".24"/><rect y="7" width="128" height="2" fill="#000" opacity=".3"/>
+      <path d="M41 11V60M87 11V60" stroke="#000" stroke-opacity=".22" stroke-width="2.5"/><path d="M42.5 11V60M88.5 11V60" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>
+      ${latch(10)}${latch(95)}
+      <rect x="45" y="6" width="38" height="15" rx="7" fill="${S(-.78)}" stroke="#000" stroke-opacity=".5" stroke-width="1"/><rect x="50" y="10" width="28" height="7" rx="3.5" fill="#000" opacity=".6"/>
+      <circle cx="64" cy="41" r="7.5" fill="#000" opacity=".28"/><circle cx="64" cy="41" r="4.5" fill="${S(.35)}" opacity=".7"/>
+      <rect y="55" width="128" height="9" rx="3" fill="#000" opacity=".28"/></g>
+    <path d="M150 130L214 98" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+    <rect x="146" y="124" width="8" height="72" rx="3" fill="url(#${id}m)" opacity=".85"/></g></svg>`;
+  return `<div class="ca">${back}${gi}${front}</div>`;
 }
 async function loadCases(){
   if (!CASES.length) try { CASES = await api('cases'); } catch(e){ return; }
@@ -942,23 +982,39 @@ function openInv(g){
 $('#inv-sellall').onclick = async () => { try { const r = await api('inventory/sell', {}); toast(`Продано всё: +${fmt(r.total)} ★`); loadInv(); } catch(e){} };
 
 /* ---------- Пинбол ---------- */
+/* Очки, комбо и дополнительные шары начисляются при КАЖДОМ реальном касании шаром колышка/зоны.
+   Сервер определяет итог (points) — клиент делит его на касания: каждое касание забирает долю остатка,
+   поэтому сумма всегда равна серверному результату, а то, что не успело набраться, дозачисляется в конце. Шары не возвращаются
+   наверх: они скатываются в слив внизу и пропадают, игра заканчивается, когда в поле не осталось ни одного шара. */
 let PB = null, pbPrice = 5, pbCnt = 1, pbBusy = false, pbBalls = [], pbFloat = [], pbPts = 0, pbCombo = 1, pbRun = false;
-const pbc = $('#pb'), bx = pbc.getContext('2d'), PW = pbc.width, PH = pbc.height;
-const ZONES = [{x:95,y:170,r:36,k:'zone',t:'+40',s:'очков',c:'#ffc83d'},{x:250,y:265,r:36,k:'combo',t:'+1',s:'комбо',c:'#b46bff'},{x:150,y:365,r:36,k:'ball',t:'+1',s:'шар',c:'#4de3d0'}];
+const pbc = $('#pb'), PW = 340, PH = 460, BR = 7, PDPR = Math.min(2, window.devicePixelRatio || 1);
+pbc.width = PW * PDPR; pbc.height = PH * PDPR;
+const bx = pbc.getContext('2d'); bx.scale(PDPR, PDPR);
+const ZONES = [
+  {x:92,  y:172, r:32, k:'zone',  t:'БОНУС', s:'очки',  c:'#ffc83d', pulse:-1e9},
+  {x:248, y:262, r:32, k:'combo', t:'+1',    s:'комбо', c:'#b46bff', pulse:-1e9},
+  {x:150, y:352, r:32, k:'ball',  t:'+1',    s:'шар',   c:'#4de3d0', pulse:-1e9}];
+const RAILS = [[8, PH-78, 118, PH-22], [PW-8, PH-78, PW-118, PH-22]];   // воронка к сливу (слив: x 118…222)
 const PEGC = ['#ff4d5a','#ffffff','#9a9aa8','#e11d2e','#ffb3ba','#7a7a88'];
 const pegs = [];
-for (let r=0;r<12;r++) for (let k=0;k<10;k++){ const x = 28 + k*31 + (r%2)*15, y = 60 + r*29; if (x > PW-14) continue;
-  if (ZONES.some(z => Math.hypot(x-z.x,y-z.y) < z.r+14)) continue; pegs.push({x,y,c:PEGC[(r*3+k)%PEGC.length],f:0}); }
+for (let r = 0; r < 11; r++) for (let k = 0; k < 10; k++){
+  const x = 30 + k*31 + (r%2)*15, y = 60 + r*29; if (x > PW-20) continue;
+  if (ZONES.some(z => Math.hypot(x-z.x, y-z.y) < z.r + 14)) continue;
+  pegs.push({x, y, c: PEGC[(r*3+k) % PEGC.length], f: 0, i: pegs.length});
+}
+let pbPool = 0, pbSpawnLeft = 0, pbExtra = 0, pbSim = 0;
+const PB_MAX_EXTRA = 4;   // не больше 4 дополнительных шаров за игру
 function pbTier(p){ let t = 0; PB.tiers.forEach((x,i) => { if (p >= x.points) t = i+1; }); return t; }
 function pbMult(){ return pbPrice*pbCnt/5; }
 function pbUI(){
-  $('#pb-pts').textContent = pbPts; $('#pb-combo').textContent = '×' + pbCombo;
+  $('#pb-pts').textContent = Math.round(pbPts); $('#pb-combo').textContent = '×' + pbCombo;
   $('#pb-balls').textContent = 'Шаров в поле: ' + pbBalls.length;
   $('#pb-state').textContent = pbRun ? 'Игра идёт' : 'Готов к запуску';
+  if (!PB) return;
   const t = pbTier(pbPts), m = pbMult();
   $('#pb-rew').innerHTML = `${fmt(t ? PB.tiers[t-1].stars*m : 0)} ${ST}`;
   const nx = PB.tiers[t];
-  $('#pb-next').textContent = nx ? `До следующей: ${nx.points - pbPts} очков` : 'Максимум!';
+  $('#pb-next').textContent = nx ? `До следующей: ${Math.max(0, Math.round(nx.points - pbPts))} очков` : 'Максимум!';
   $('#pb-nextr').innerHTML = nx ? `${fmt(nx.stars*m)} ${ST}` : '';
   $$('#pb-segs i').forEach((s,i) => s.classList.toggle('f', i < t));
   $$('#pb-lv div').forEach((d,i) => d.classList.toggle('got', i < t));
@@ -979,62 +1035,96 @@ async function pbInit(){
     pbBuild(); }
   if (!pbRun) pbDraw();
 }
-function pbSpawn(){ pbBalls.push({x:40+Math.random()*(PW-80), y:20, vx:(Math.random()-.5)*90, vy:0}); }
-function pbDraw(){
-  const c = bx; c.clearRect(0,0,PW,PH);
-  ZONES.forEach(z => { c.lineWidth = 3; c.strokeStyle = z.c; c.fillStyle = z.f ? z.c+'55' : 'rgba(255,255,255,.03)';
-    c.beginPath(); c.arc(z.x,z.y,z.r,0,7); c.fill(); c.stroke(); c.fillStyle = z.c; c.textAlign='center';
-    c.font = '700 22px Oswald,sans-serif'; c.fillText(z.t, z.x, z.y+2); c.font = '700 11px Manrope,sans-serif'; c.fillText(z.s, z.x, z.y+18); });
-  pegs.forEach(p => { c.fillStyle = p.c; c.globalAlpha = p.f > 0 ? 1 : .8; c.beginPath(); c.arc(p.x,p.y,p.f>0?6:4.5,0,7); c.fill(); if (p.f>0) p.f--; }); c.globalAlpha = 1;
-  c.strokeStyle = '#b3121f'; c.lineWidth = 7; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(105,PH-24); c.lineTo(145,PH-8); c.moveTo(235,PH-24); c.lineTo(195,PH-8); c.stroke();
-  pbBalls.forEach(b => { c.fillStyle='#fff'; c.shadowColor='#ff4d5a'; c.shadowBlur=10; c.beginPath(); c.arc(b.x,b.y,7,0,7); c.fill(); c.shadowBlur=0; });
-  pbFloat = pbFloat.filter(f => f.l > 0);
-  pbFloat.forEach(f => { f.y -= .8; f.l--; c.globalAlpha = Math.min(1, f.l/20); c.fillStyle = f.c; c.font = '700 16px Oswald,sans-serif'; c.textAlign='center'; c.fillText(f.t, f.x, f.y); }); c.globalAlpha = 1;
+function pbSpawn(){ pbBalls.push({x: 50 + Math.random()*(PW-100), y: 12, vx: (Math.random()-.5)*110, vy: 40, still: 0, age: 0, hit: {}}); }
+function pbFloatT(x, y, t, col, big){ pbFloat.push({x, y, t, c: col, l: big ? 60 : 44, b: big}); }
+
+/* ---- начисление при касании ---- */
+function pbGrant(mult){
+  if (pbPool <= 0) return 0;
+  const est = Math.max(10, (pbBalls.length + pbSpawnLeft) * 40);   // сколько касаний ещё ожидается (с запасом на шар)
+  const a = Math.min(pbPool, Math.max(1, Math.round(pbPool / est * (1 + (pbCombo - 1) * .5) * mult)));
+  pbPool -= a; pbPts += a; return a;
 }
-function pbStep(dt){
-  const now = performance.now();
-  pbBalls.forEach(b => {
-    b.vy = Math.min(900, b.vy + 700*dt); b.x += b.vx*dt; b.y += b.vy*dt;
-    if (b.x < 8){ b.x = 8; b.vx = Math.abs(b.vx)*.7; } if (b.x > PW-8){ b.x = PW-8; b.vx = -Math.abs(b.vx)*.7; }
-    for (const p of pegs){ const dx = b.x-p.x, dy = b.y-p.y, d = Math.hypot(dx,dy);
-      if (d < 11 && d > 0){ const nx = dx/d, ny = dy/d, dot = b.vx*nx + b.vy*ny;
-        if (dot < 0){ b.vx -= 1.6*dot*nx; b.vy -= 1.6*dot*ny; b.vx += (Math.random()-.5)*30; if (-dot > 40) pbTake(p); }
-        b.x = p.x + nx*11; b.y = p.y + ny*11; p.f = 6;
-        if (Math.hypot(b.vx,b.vy) < 25){ b.vx += (Math.random()<.5?-1:1)*(40+Math.random()*30); b.vy -= 20; } } }   // не даём шару застрять на колышке
-    for (const z of ZONES){ if (now - (z.cd||0) > 600/SPD && Math.hypot(b.x-z.x,b.y-z.y) < z.r){ z.cd = now; pbTake(null, z.k); } }
-    if (b.y > PH + 12){ b.y = -10; b.x = 40+Math.random()*(PW-80); b.vy = 0; b.vx = (Math.random()-.5)*60; }
-  });
+function pbTouchPeg(p){
+  p.f = 1; const a = pbGrant(1);
+  if (a) pbFloatT(p.x, p.y - 10, '+' + a, '#fff'); pbUI(); haptic('light');
 }
-function pbFlash(k, text){ const z = ZONES.find(z => z.k === k); if (z){ z.f = 1; setTimeout(() => z.f = 0, 350); pbFloat.push({x:z.x,y:z.y-z.r-4,t:text,c:z.c,l:50}); } }
-let pbQ = [], pbLastEv = 0;
-function pbApply(e, peg){
-  if (e.k === 'peg'){ pbPts += e.v; peg = peg || pegs[Math.floor(Math.random()*pegs.length)]; peg.f = 8; pbFloat.push({x:peg.x,y:peg.y-8,t:'+'+e.v,c:'#fff',l:35}); }
-  else if (e.k === 'zone'){ pbPts += e.v; pbFlash('zone','+'+e.v); }
-  else if (e.k === 'combo'){ pbCombo = e.c; pbFlash('combo','×'+e.c); }
-  else if (e.k === 'ball'){ pbSpawn(); pbFlash('ball','+1 шар'); }
+function pbTouchZone(z){
+  z.pulse = pbSim;
+  if (z.k === 'zone'){ const a = pbGrant(2); pbFloatT(z.x, z.y - z.r - 6, a ? '+' + a : '+0', z.c, true); }
+  else if (z.k === 'combo'){ pbCombo = Math.min(5, pbCombo + 1); pbFloatT(z.x, z.y - z.r - 6, '+1 комбо ×' + pbCombo, z.c, true); }
+  else if (z.k === 'ball'){
+    if (pbExtra < PB_MAX_EXTRA){ pbExtra++; pbSpawn(); pbFloatT(z.x, z.y - z.r - 6, '+1 шар', z.c, true); }
+    else pbFloatT(z.x, z.y - z.r - 6, 'макс. шаров', z.c, true);
+  }
   pbUI(); haptic('light');
 }
-/* событие берётся из очереди только при реальном касании шара (колышек / зона) */
-function pbTake(peg, zk){
-  const now = performance.now(); if (!pbQ.length || now - pbLastEv < 55/SPD) return;
-  const e = pbQ[0], stalled = now - pbLastEv > 900/SPD;
-  if (e.k === 'peg'){ if (!peg && !stalled) return; }
-  else if (zk !== e.k && !stalled) return;
-  pbLastEv = now; pbApply(pbQ.shift(), peg);
-  let more = Math.ceil(pbQ.length / 40) - 1;   // длинные серии ускоряем
-  while (more-- > 0 && pbQ.length && pbQ[0].k === 'peg') pbApply(pbQ.shift(), peg);
+
+/* ---- физика ---- */
+function pbStep(h){
+  pbSim += h * 1000;
+  for (const b of pbBalls){
+    b.age += h; b.vy += (b.age > 14 ? 1500 : 900) * h; b.x += b.vx*h; b.y += b.vy*h;
+    const sp = Math.hypot(b.vx, b.vy); if (sp > 950){ b.vx *= 950/sp; b.vy *= 950/sp; }
+    if (b.x < 8 + BR){ b.x = 8 + BR; b.vx = Math.abs(b.vx)*.6; } if (b.x > PW-8-BR){ b.x = PW-8-BR; b.vx = -Math.abs(b.vx)*.6; }
+    if (b.y < BR){ b.y = BR; b.vy = Math.abs(b.vy)*.5; }
+    for (const p of pegs){ const dx = b.x-p.x, dy = b.y-p.y, d2 = dx*dx + dy*dy, R = BR + 4.5;
+      if (d2 < R*R && d2 > 0){ const d = Math.sqrt(d2), nx = dx/d, ny = dy/d, vn = b.vx*nx + b.vy*ny;
+        b.x = p.x + nx*R; b.y = p.y + ny*R;
+        if (vn < 0){ b.vx -= 1.55*vn*nx; b.vy -= 1.55*vn*ny; b.vx += (Math.random()-.5)*16; }
+        if (!(pbSim - (b.hit['p'+p.i] || -1e9) < 170)){ b.hit['p'+p.i] = pbSim; pbTouchPeg(p); } } }   // любое касание засчитывается (повтор по тому же колышку — через 0,17 с)
+    for (const z of ZONES){ const dx = b.x-z.x, dy = b.y-z.y, d = Math.hypot(dx, dy), R = BR + z.r;
+      if (d < R && d > 0){ const nx = dx/d, ny = dy/d, vn = b.vx*nx + b.vy*ny; b.x = z.x + nx*R; b.y = z.y + ny*R;
+        if (vn < 0){ b.vx -= 1.9*vn*nx; b.vy -= 1.9*vn*ny; } b.vx += nx*140; b.vy += ny*140;
+        if (!(pbSim - (b.hit[z.k] || -1e9) < 550)){ b.hit[z.k] = pbSim; pbTouchZone(z); } } }
+    for (const [x1,y1,x2,y2] of RAILS){ const ex = x2-x1, ey = y2-y1, l2 = ex*ex + ey*ey; let t = ((b.x-x1)*ex + (b.y-y1)*ey)/l2; t = Math.min(1, Math.max(0, t));
+      const px = x1 + ex*t, py = y1 + ey*t, dx = b.x-px, dy = b.y-py, d = Math.hypot(dx, dy), R = BR + 3.5;
+      if (d < R && d > 0){ const nx = dx/d, ny = dy/d, vn = b.vx*nx + b.vy*ny; b.x = px + nx*R; b.y = py + ny*R; if (vn < 0){ b.vx -= 1.35*vn*nx; b.vy -= 1.35*vn*ny; } b.vx += (PW/2 - b.x) * .002; } }
+    b.still = sp < 20 ? b.still + h : 0;
+    if (b.still > .5){ b.vx = (Math.random() - .5) * 260; b.vy = -120; b.still = 0; }    // шар не зависает на колышке
+    if (b.y > PH - 120 && Math.abs(b.x - PW/2) < 150) b.vx += (PW/2 - b.x) * 0.9 * h;       // у воронки мягко подталкиваем к сливу
+  }
+  pbBalls = pbBalls.filter(b => b.y < PH + 16);   // шар скатился в слив и ушёл за нижний край — всё
+}
+function pbDraw(){
+  const c = bx; c.clearRect(0,0,PW,PH);
+  c.strokeStyle = 'rgba(255,255,255,.04)'; c.lineWidth = 1; for (let y = 40; y < PH; y += 40){ c.beginPath(); c.moveTo(0,y); c.lineTo(PW,y); c.stroke(); }
+  ZONES.forEach(z => { const a = Math.max(0, 1 - (pbSim - z.pulse)/450);
+    c.lineWidth = 3; c.strokeStyle = z.c; c.shadowColor = z.c; c.shadowBlur = 8 + a*24; c.fillStyle = a > 0 ? z.c + '66' : 'rgba(255,255,255,.035)';
+    c.beginPath(); c.arc(z.x, z.y, z.r + a*4, 0, 7); c.fill(); c.stroke(); c.shadowBlur = 0;
+    c.fillStyle = z.c; c.textAlign = 'center'; c.font = '700 ' + (z.t.length > 2 ? 15 : 22) + 'px Oswald,sans-serif'; c.fillText(z.t, z.x, z.y + 3); c.font = '700 11px Manrope,sans-serif'; c.fillText(z.s, z.x, z.y + 18); });
+  pegs.forEach(p => { const a = Math.max(0, p.f);
+    if (a > 0){ c.fillStyle = `rgba(255,255,255,${a*.28})`; c.beginPath(); c.arc(p.x, p.y, 10 + a*5, 0, 7); c.fill(); p.f -= .07; }
+    c.fillStyle = p.c; c.globalAlpha = a > 0 ? 1 : .85; c.beginPath(); c.arc(p.x, p.y, 4.5 + a*1.8, 0, 7); c.fill(); }); c.globalAlpha = 1;
+  c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 2; c.beginPath(); c.moveTo(4,0); c.lineTo(4,PH-78); c.moveTo(PW-4,0); c.lineTo(PW-4,PH-78); c.stroke();
+  c.strokeStyle = '#b3121f'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); RAILS.forEach(r => { c.moveTo(r[0], r[1]); c.lineTo(r[2], r[3]); }); c.stroke();
+  const g = c.createLinearGradient(0, PH-26, 0, PH); g.addColorStop(0, 'rgba(255,71,87,0)'); g.addColorStop(1, 'rgba(255,71,87,.45)');   // слив
+  c.fillStyle = g; c.fillRect(118, PH-26, 104, 26);
+  pbBalls.forEach(b => { const gr = c.createRadialGradient(b.x-2, b.y-2, 1, b.x, b.y, BR); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#c9ccd6');
+    c.fillStyle = gr; c.shadowColor = '#ff4757'; c.shadowBlur = 12; c.beginPath(); c.arc(b.x, b.y, BR, 0, 7); c.fill(); c.shadowBlur = 0; });
+  pbFloat = pbFloat.filter(f => f.l > 0);
+  pbFloat.forEach(f => { f.y -= .7; f.l--; c.globalAlpha = Math.min(1, f.l/18); c.fillStyle = f.c; c.font = '700 ' + (f.b ? 16 : 17) + 'px Oswald,sans-serif'; c.textAlign = 'center'; c.fillText(f.t, f.x, f.y); }); c.globalAlpha = 1;
 }
 async function pbPlay(d){
-  pbRun = true; pbPts = 0; pbCombo = 1; pbBalls = []; pbFloat = []; pbQ = d.events.slice(); pbLastEv = performance.now();
-  ZONES.forEach(z => z.cd = 0);
-  for (let i=0;i<pbCnt;i++) pbSpawn(); pbUI();
-  const t0 = performance.now(); let last = t0, alive = true;
-  (function loop(now){ if (!alive) return; const dt = Math.min(.033,(now-last)/1000); last = now;
-    { const sp = dt*SPD, k = Math.max(2, Math.ceil(SPD*2)); for (let i=0;i<k;i++) pbStep(sp/k); } pbTake(); pbDraw(); requestAnimationFrame(loop); })(t0);
-  while (pbQ.length && performance.now() - t0 < 15000/SPD) await sleep(100);
-  if (pbQ.length) pbQ.splice(0).forEach(e => pbApply(e));   // страховка: досчитать очки
-  await sleep(900/SPD); alive = false; pbBalls = []; pbRun = false; pbPts = d.points; pbUI(); pbDraw();
+  pbRun = true; pbPts = 0; pbCombo = 1; pbBalls = []; pbFloat = []; pbPool = d.points; pbExtra = 0; pbSpawnLeft = pbCnt; pbSim = 0;
+  ZONES.forEach(z => z.pulse = -1e9); pegs.forEach(p => p.f = 0); pbUI();
+  let since = 0, last = performance.now();
+  await new Promise(res => {
+    (function loop(now){
+      const dt = Math.min(.05, (now - last)/1000) * SPD; last = now; since += dt;
+      if (pbSpawnLeft > 0 && since > .3){ pbSpawn(); pbSpawnLeft--; since = 0; }
+      const n = Math.ceil(dt / (1/240)), h = dt / n; for (let i = 0; i < n; i++) pbStep(h);
+      pbDraw(); pbUI();
+      if ((!pbBalls.length && !pbSpawnLeft) || pbSim > 120000) return res();   // игра идёт, пока в поле есть хотя бы один шар
+      requestAnimationFrame(loop);
+    })(last);
+  });
+  pbBalls = [];
+  if (pbPool > 0){   // недобранные очки дозачисляются плавно
+    const from = pbPts, to = d.points, t0 = performance.now(), dur = 700 / SPD;
+    await new Promise(res => (function f(n){ const p = Math.min(1, (n - t0)/dur); pbPts = from + (to - from)*(1 - Math.pow(1 - p, 3)); pbUI(); pbDraw(); p < 1 ? requestAnimationFrame(f) : res(); })(t0));
+  }
+  pbRun = false; pbPts = d.points; pbUI(); pbDraw();
 }
 $('#pb-go').onclick = async () => {
   if (pbBusy) return; pbBusy = true; $('#pb-go').disabled = true; uiLock('#pb-ctl', true);
@@ -1045,7 +1135,7 @@ $('#pb-go').onclick = async () => {
     const net = d.payout - bet;
     toast(d.payout ? `Награда: ${fmt(d.payout)} ★ (${net >= 0 ? '+' : '−'}${fmt(Math.abs(net))})` : 'Очков не хватило до награды');
     haptic(net >= 0 ? 'success' : 'error');
-  } catch(e){}
+  } catch(e){ pbRun = false; }
   pbBusy = false; $('#pb-go').disabled = false; uiLock('#pb-ctl', false);
 };
 
