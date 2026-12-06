@@ -256,9 +256,34 @@ def market_buy(b: Bet, uid: int = Depends(auth)):
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "webapp")
+INDEX = os.path.join(WEB, "index.html") if os.path.isdir(WEB) else os.path.join(BASE, "index.html")
+NOCACHE = {"Cache-Control": "no-store, max-age=0"}
+
+
+@app.middleware("http")
+async def _no_cache(request, call_next):
+    """Страница мини-приложения не кешируется, чтобы после обновления сразу открывалась новая версия."""
+    resp = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.endswith(".html"):
+        resp.headers.update(NOCACHE)
+    return resp
+
+
+@app.get("/version")
+def version():
+    """Диагностика: какой index.html реально отдаёт сервер."""
+    try:
+        data = open(INDEX, "rb").read()
+        return {"file": INDEX, "size": len(data), "md5": hashlib.md5(data).hexdigest()[:10],
+                "has_3d_cases": "Кейс как на референсе".encode() in data, "has_new_pinball": b"pbTouchPeg" in data}
+    except Exception as e:
+        return {"file": INDEX, "error": str(e)}
+
+
 if os.path.isdir(WEB):
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
 else:  # плоская структура: index.html лежит рядом с server.py
     @app.get("/")
     def index():
-        return FileResponse(os.path.join(BASE, "index.html"))
+        return FileResponse(INDEX, headers=NOCACHE)
