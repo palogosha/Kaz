@@ -3,6 +3,7 @@ import hashlib
 import os
 import hmac
 import json
+import re
 import time
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qsl
@@ -15,7 +16,9 @@ from pydantic import BaseModel
 import config
 import db
 import games
+import rates
 import roulette
+import wallet
 
 
 async def _roulette_loop():
@@ -30,9 +33,11 @@ async def _roulette_loop():
 
 @asynccontextmanager
 async def lifespan(_):
-    task = asyncio.create_task(_roulette_loop())
+    tasks = [asyncio.create_task(_roulette_loop()), asyncio.create_task(rates.loop()),
+             asyncio.create_task(wallet.ton_loop(app))]
     yield
-    task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -86,6 +91,9 @@ class Bet(BaseModel):
     case_id: str = ""
     count: int = 1
     price: int = 0
+    amount: int = 0
+    method: str = ""
+    address: str = ""
     items: list[int] | None = None
     listing_id: int = 0
     gift_id: str = ""
@@ -106,7 +114,30 @@ def me(uid: int = Depends(auth)):
         "ref_bonus": config.REF_BONUS,
         "min_bet": config.MIN_BET,
         "max_bet": config.MAX_BET,
+        "rtp": round(config.RTP * 100, 1),
+        "rates": rates.snapshot(),
+        "app_name": config.APP_NAME,
     }
+
+
+@app.get("/api/rates")
+def get_rates(uid: int = Depends(auth)):
+    return rates.snapshot()
+
+
+@app.get("/api/wallet")
+def get_wallet(uid: int = Depends(auth)):
+    return wallet.info(uid)
+
+
+@app.post("/api/deposit/stars")
+async def deposit_stars(b: Bet, uid: int = Depends(auth)):
+    return await wallet.stars_invoice(app, uid, b.amount)
+
+
+@app.post("/api/withdraw")
+async def withdraw(b: Bet, uid: int = Depends(auth)):
+    return await wallet.request_withdraw(app, uid, b.method, b.amount, b.address)
 
 
 @app.get("/api/history")

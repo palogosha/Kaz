@@ -17,6 +17,7 @@ async def main():
     dp = Dispatcher()
     dp.include_router(bot_module.admin)
     dp.include_router(bot_module.router)
+    server.app.state.bot = bot
     server.app.state.bot_username = (await bot.get_me()).username
     web = uvicorn.Server(uvicorn.Config(server.app, host="0.0.0.0", port=config.PORT, log_level="warning"))
     await asyncio.gather(web.serve(), dp.start_polling(bot))

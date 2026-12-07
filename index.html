@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>PenisUp</title>
+<title>VenxtyGifts</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
@@ -167,7 +167,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{height:100vh;height:100dvh;min-height:0;padding:0;display:flex;flex-direction:column}
 .top{position:static;flex:none;padding:calc(6px + var(--safe-t)) 12px 6px;box-shadow:0 4px 18px rgba(225,29,46,.12)}
 .top .tr{display:flex;align-items:center;gap:8px}
-.brand{font-size:25px}
+.brand{font-size:22px}
 .bal{padding:5px 11px;font-size:16px}
 .spd{display:flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:800;color:var(--txt)}
 .spd svg{width:14px;height:14px;fill:var(--gold)}
@@ -316,6 +316,19 @@ input[type=range]{margin:6px 0 0;height:22px}
 @keyframes beam{from{opacity:.4}to{opacity:1}}
 .cas-big{width:72%}
 @media (max-height:700px){.cas-big{width:56%}}
+.bal{cursor:pointer}.bal .bb{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}
+.bal small{font:700 10px Manrope,sans-serif;color:var(--mute);margin-top:2px}
+.bal .plus{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;margin-left:2px}
+.nft .chip small{display:block;font-size:9px;font-weight:700;color:#cfd3dc;margin-top:1px;text-align:right}
+.wl-bal{text-align:center}.wl-bal b{display:block;font:700 34px Oswald,sans-serif;margin:2px 0}.wl-bal span{display:block;font-weight:800;color:var(--gold);font-size:17px}.wl-bal small{display:block;color:var(--mute);font-size:12px;margin-top:6px}
+.cp{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.cp code{flex:1;font:600 12.5px ui-monospace,Menlo,monospace;word-break:break-all;text-align:left}.cp button{flex:none;padding:7px 11px;font-size:12px}
+.wl-warn{background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.3);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;margin:8px 0;color:#ffd98a}
+.wl-row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}.wl-row:last-child{border:0}.wl-row small{display:block;color:var(--mute);font-weight:600;font-size:11px}
+.wl-row .p{color:var(--win)}.wl-row .m{color:var(--red2)}.st-pending{color:var(--gold)}.st-paid{color:var(--win)}.st-rejected{color:var(--red2)}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.presets button{padding:9px 2px;font-size:13px}
+.eq{color:var(--mute);font-size:13px;font-weight:700;margin:6px 0 10px;text-align:center}
+.fair{font-size:12px;color:var(--mute);text-align:center;margin:4px 0 12px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -324,7 +337,7 @@ input[type=range]{margin:6px 0 0;height:22px}
 <mask id="tgsm" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><rect x="-10" y="-10" width="120" height="120" fill="#fff"/><path d="M52.5 51.8L-4 54.5L-4 76L21 67.5Z" fill="#000" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></mask>
 <symbol id="tgstar" viewBox="2 5 96 92"><g mask="url(#tgsm)"><path d="M50.0 11.0L64.1 35.6L91.8 41.4L72.8 62.4L75.9 90.6L50.0 79.0L24.1 90.6L27.2 62.4L8.2 41.4L35.9 35.6Z" fill="url(#tgsg)" stroke="url(#tgsg)" stroke-width="9" stroke-linejoin="round"/></g></symbol>
 </defs></svg>
-<div class="top"><div class="brand">PenisUp</div><div class="tr"><button class="spd" id="spd-btn" aria-label="Скорость анимаций"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><b id="spd-v">×1</b></button><div class="bal"><span class="star">★</span><span id="bal">0</span></div></div></div>
+<div class="top"><div class="brand">VenxtyGifts</div><div class="tr"><button class="spd" id="spd-btn" aria-label="Скорость анимаций"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><b id="spd-v">×1</b></button><div class="bal" id="bal-box" role="button" aria-label="Кошелёк"><span class="star">★</span><span class="bb"><span id="bal">0</span><small id="bal-g">≈ 0 GRAM</small></span><i class="plus">+</i></div></div></div>
 <div id="toast"></div>
 <main>
 
@@ -341,7 +354,7 @@ input[type=range]{margin:6px 0 0;height:22px}
     <button class="tile" data-go="upgrader"><i>🔺</i><b>Апгрейдер</b><span>Шанс против множителя</span></button>
     <button class="tile" data-go="mines"><i>💣</i><b>Мины</b><span>Забирай вовремя</span></button>
     <button class="tile" data-go="crash"><i>📈</i><b>Краш</b><span>Лови множитель</span></button>
-    <button class="tile" data-go="coin"><i>🪙</i><b>Монета</b><span>Орёл или решка ×2</span></button>
+    <button class="tile" data-go="coin"><i>🪙</i><b>Монета</b><span>Орёл или решка ×1.9</span></button>
     <button class="tile" data-go="pinball"><i>🎯</i><b>Пинбол</b><span>Очки → награды</span></button>
     <button class="tile wide" data-go="roulette"><i>🎡</i><div class="t"><b>Рулетка</b><span>Онлайн · раунд каждые 10 сек</span></div><em class="live">LIVE</em></button>
   </div>
@@ -400,7 +413,7 @@ input[type=range]{margin:6px 0 0;height:22px}
 
 <!-- Монета -->
 <section class="screen game" id="s-coin">
-  <div class="head"><button class="back" data-go="games">‹</button><h2>Монета</h2><span class="hd-sub">Угадай сторону — выплата ×2</span></div>
+  <div class="head"><button class="back" data-go="games">‹</button><h2>Монета</h2><span class="hd-sub">Угадай сторону — выплата ×1.9</span></div>
   <div class="stage p3d"><div class="coin" id="coin"><div>О</div><div class="b">Р</div></div></div>
   <div class="ctlbox" id="cf-ctl"><div class="row" id="cf-side"><button data-s="heads" class="on">Орёл</button><button data-s="tails">Решка</button></div></div>
   <div class="out" id="cf-out"></div>
@@ -459,12 +472,22 @@ input[type=range]{margin:6px 0 0;height:22px}
 <!-- Профиль -->
 <section class="screen" id="s-me">
   <div class="head"><h2>Профиль</h2></div>
+  <div class="card"><p class="lbl">Кошелёк</p>
+    <p class="sub" style="margin:0 0 10px">Пополнение и вывод звёздами ★ и GRAM</p><button class="main" data-go="wallet">Открыть кошелёк</button></div>
+  <div class="card"><p class="lbl">Честная игра</p><p class="sub" style="margin:0" id="fair-txt">Возврат игроку (RTP) одинаков для всех игроков и игр, шансы и множители показаны как есть.</p></div>
   <div class="card"><p class="lbl">Промокод</p>
     <div class="row"><input type="text" id="promo" placeholder="Введите код" style="flex:2"><button id="promo-go">Активировать</button></div></div>
   <div class="card"><p class="lbl">Пригласи друга</p>
     <p class="sub" style="margin:0 0 10px" id="ref-txt"></p>
     <div class="row"><button id="ref-copy">Копировать</button><button id="ref-share">Отправить</button></div></div>
   <div class="card"><p class="lbl">История</p><div class="hist" id="hist"></div></div>
+</section>
+<!-- Кошелёк -->
+<section class="screen" id="s-wallet">
+  <div class="head"><button class="back" data-go="games">‹</button><h2>Кошелёк</h2></div>
+  <div class="card wl-bal"><p class="lbl">Баланс</p><b id="w-stars">0 ★</b><span id="w-gram">≈ 0 GRAM</span><small id="w-rate"></small></div>
+  <div class="seg" id="w-tabs"><button data-t="dep" class="on">Пополнить</button><button data-t="wd">Вывести</button><button data-t="hist">История</button></div>
+  <div id="w-body"></div>
 </section>
 </main>
 
@@ -496,7 +519,7 @@ let balTw;
 function setBal(v){ const from = balance, el = $('#bal'); balance = v; cancelAnimationFrame(balTw);
   const t0 = performance.now(), D = 700;
   (function f(n){ const k = Math.min(1, (n - t0)/D), e = 1 - Math.pow(1-k, 3);
-    el.textContent = Math.round(from + (v - from)*e).toLocaleString('ru-RU'); if (k < 1) balTw = requestAnimationFrame(f); })(t0); }
+    const cur = Math.round(from + (v - from)*e); el.textContent = cur.toLocaleString('ru-RU'); $('#bal-g').textContent = G(cur); if (curScreen === 'wallet') wTop(); if (k < 1) balTw = requestAnimationFrame(f); })(t0); }
 let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),2200); }
 /* ---------- блокировка ставки и скорость анимаций ---------- */
 const betLocks = new Set();
@@ -524,6 +547,13 @@ $('#spd-btn').onclick = () => {
 };
 const getBet = () => parseInt($('#bet').value) || 0;
 const fmt = n => n.toLocaleString('ru-RU');
+let RATE = {star_usd: 0.01875, gram_usd: 1.2, stars_per_gram: 64}, RTP = 95, W = null, wTab = 'dep', wdMethod = 'gram';
+const toGram = n => n * RATE.star_usd / RATE.gram_usd;
+const fmtG = n => { const g = toGram(n); return g >= 1000 ? Math.round(g).toLocaleString('ru-RU') : g >= 10 ? g.toFixed(1) : g.toFixed(2); };
+const G = n => '≈ ' + fmtG(n) + ' GRAM';
+const both = n => fmt(n) + ' ★ · ' + fmtG(n) + ' GRAM';
+const setRates = r => { if (r && r.gram_usd){ RATE = r; $('#bal-g').textContent = G(balance); } };
+setInterval(() => api('rates', undefined, true).then(setRates).catch(() => {}), 120000);
 const STAR_SVG = '<svg class="tgstar" viewBox="0 0 24 24"><use href="#tgstar"/></svg>';
 const ST = STAR_SVG;
 function starify(root){
@@ -550,18 +580,18 @@ window.imgFail = im => {
 function nftCard(g, o = {}){
   const seed = o.seed || g.item_id || g.value;
   return `<div class="nft ${o.cls||''}" style="--rc:${RC[g.rarity]}" ${o.attr||''}><div class="img">${nftImg(g, seed)}</div>
-    <i class="chip">${o.badge !== undefined ? o.badge : fmt(g.value) + ' ★'}</i><div class="cap"><b>${g.name}</b><span>#${numOf(seed)}</span></div></div>`;
+    <i class="chip">${o.badge !== undefined ? o.badge : fmt(g.value) + ' ★'}${(o.gram !== undefined ? o.gram : (o.badge !== undefined ? 0 : g.value)) ? `<small>${fmtG(o.gram !== undefined ? o.gram : g.value)} GRAM</small>` : ''}</i><div class="cap"><b>${g.name}</b><span>${o.capR !== undefined ? o.capR : '#' + numOf(seed)}</span></div></div>`;
 }
 function showGift(g, seed, actions){
   modal(`<div class="head" style="justify-content:space-between"><h2>${g.name}</h2><button class="back" onclick="closeModal()">✕</button></div>
     <div class="big-nft">${nftCard(g, {seed, cls:'big', badge:''})}</div>
-    <div class="attrs"><div><span>Модель</span><b>${g.name} #${numOf(seed)}</b></div><div><span>Редкость</span><b style="color:${RC[g.rarity]}">${RL[g.rarity]}</b></div><div><span>Стоимость</span><b>${fmt(g.value)} ★</b></div></div>
+    <div class="attrs"><div><span>Модель</span><b>${g.name} #${numOf(seed)}</b></div><div><span>Редкость</span><b style="color:${RC[g.rarity]}">${RL[g.rarity]}</b></div><div><span>Стоимость</span><b>${fmt(g.value)} ★<small style="display:block;color:var(--mute);font-size:11px">${G(g.value)}</small></b></div></div>
     <div style="margin-top:14px;display:grid;gap:8px">${actions||''}</div>`);
 }
 
 /* ---------- навигация ---------- */
 const BETSCREENS = ['upgrader','plinko','mines','crash','coin','roulette'];
-const NAVMAP = {upgrader:'games',plinko:'games',mines:'games',crash:'games',coin:'games',roulette:'games'};
+const NAVMAP = {wallet:'me',upgrader:'games',plinko:'games',mines:'games',crash:'games',coin:'games',roulette:'games'};
 function show(name){
   curScreen = name;
   { const l = isLocked() && name !== 'roulette'; $('#betbar').classList.toggle('locked', l); $('#bet').disabled = l; }
@@ -572,6 +602,7 @@ function show(name){
   $('#betbar').style.display = BETSCREENS.includes(name) ? 'grid' : 'none';
   const sc = $('#s-' + name); if (sc){ sc.scrollTop = 0; if (BETSCREENS.includes(name)) sc.querySelector('.head').after($('#betbar')); }
   if (name === 'me') loadMe();
+  if (name === 'wallet') loadWallet();
   if (name === 'mines') minesRestore();
   if (name === 'crash') crashRestore();
   if (name === 'plinko') drawPlinko();
@@ -616,10 +647,10 @@ const uc = () => +$('#u-chance').value;
 const giftsSum = () => upItems.reduce((x, g) => x + g.value, 0);
 const upStake = () => getBet() + giftsSum();
 async function loadCatalog(){ if (!CATALOG.length) try { CATALOG = await api('gifts'); } catch(e){} }
-function uArc(c){ $('#arc').style.background = `conic-gradient(from 0deg, var(--win) 0 ${c}%, var(--red) ${c}% 100%)`; $('#u-ch').textContent = c.toFixed(1) + '%'; $('#u-mult').textContent = '×' + (100/c).toFixed(2); }
+function uArc(c){ $('#arc').style.background = `conic-gradient(from 0deg, var(--win) 0 ${c}%, var(--red) ${c}% 100%)`; $('#u-ch').textContent = c.toFixed(1) + '%'; $('#u-mult').textContent = '×' + (RTP/c).toFixed(2); }
 function uDraw(){
   const c = uc(); uArc(c);
-  $$('#u-xb button').forEach(b => b.classList.toggle('on', !upTarget && Math.abs(100/+b.dataset.x - c) < .05));
+  $$('#u-xb button').forEach(b => b.classList.toggle('on', !upTarget && Math.abs(RTP/+b.dataset.x - c) < .05));
   $$('#u-pct button').forEach(b => b.classList.toggle('on', !upTarget && +b.dataset.c === c));
 }
 function upRefresh(){
@@ -628,14 +659,14 @@ function upRefresh(){
   $('#u-stake').innerHTML = S < 1 ? 'Добавь ★ или подарки в ставку' : `Ставка: <b>${fmt(S)} ★</b>${upItems.length ? ` · подарки ${fmt(giftsSum())} ★ + баланс ${fmt(getBet())} ★` : ''}`;
   $('#u-tgt').classList.toggle('on', !!upTarget);
   if (upTarget){
-    const c = S / upTarget.value * 100;
+    const c = S * RTP / upTarget.value;
     if (S < 1) ok = false;
     else if (c < 1){ ok = false; html = '<p class="hint">Ставка слишком мала для этой цели — добавь ★ или подарки (шанс растёт вместе со ставкой)</p>'; }
     else if (c > 90){ ok = false; html = '<p class="hint">Шанс выше 90% — выбери цель подороже</p>'; }
     else { $('#u-chance').value = Math.round(c*10)/10; }
     html += `<div class="tg">${nftCard(upTarget, {seed: upTarget.value, badge: ''})}<div><p class="lbl" style="margin:0">Цель</p><b>${upTarget.name}</b><div>${fmt(upTarget.value)} ★</div><button id="u-clr" style="margin-top:8px;padding:6px 10px">Сбросить цель</button></div></div>`;
   } else if (S >= 1){
-    const mult = Math.round(10000/uc())/100, T = Math.floor(S*mult + 1e-6);
+    const mult = Math.round(RTP*100/uc())/100, T = Math.floor(S*mult + 1e-6);
     let fit = null; if (upItems.length) CATALOG.forEach(g => { if (g.value <= T && (!fit || g.value > fit.value)) fit = g; });
     html = fit
       ? `<div class="tg">${nftCard(fit, {seed: fit.value, badge: ''})}<div><p class="lbl" style="margin:0">При успехе получишь</p><b>${fit.name}</b>${T - fit.value > 0 ? `<div>+ ${fmt(T - fit.value)} ★</div>` : ''}<div class="hint" style="text-align:left">всего ${fmt(T)} ★</div></div></div>`
@@ -646,7 +677,7 @@ function upRefresh(){
 }
 async function upInit(){ await loadCatalog(); upRefresh(); }
 $('#u-chance').oninput = () => { upTarget = null; upRefresh(); };
-$('#u-xb').onclick = e => { const b = e.target.closest('button'); if (!b) return; upTarget = null; $('#u-chance').value = 100 / +b.dataset.x; upRefresh(); };
+$('#u-xb').onclick = e => { const b = e.target.closest('button'); if (!b) return; upTarget = null; $('#u-chance').value = Math.round(RTP/+b.dataset.x*10)/10; upRefresh(); };
 $('#u-pct').onclick = e => { const b = e.target.closest('button'); if (!b) return; upTarget = null; $('#u-chance').value = +b.dataset.c; upRefresh(); };
 $('#u-target').onclick = e => { if (e.target.closest('#u-clr')){ upTarget = null; upRefresh(); } };
 $('#u-pick').onclick = async () => {
@@ -874,7 +905,7 @@ function caseArt(c){
   const front = `<svg class="fr" viewBox="0 0 240 224">${defs}<g transform="${TR}">
     <g transform="matrix(1 -.5 0 1 150 130)"><rect width="64" height="64" rx="2" fill="url(#${id}s)"/><rect width="64" height="6" fill="#fff" opacity=".16"/>
       <path d="M0 22H64M0 37H64" stroke="#000" stroke-opacity=".28" stroke-width="2"/><rect x="52" y="8" width="9" height="46" rx="3" fill="#000" opacity=".22"/>
-      <text x="6" y="57" font-family="Oswald,sans-serif" font-weight="700" font-style="italic" font-size="15" fill="url(#${id}b)" stroke="#000" stroke-opacity=".55" stroke-width=".7" paint-order="stroke">PENISUP</text></g>
+      <text x="6" y="57" font-family="Oswald,sans-serif" font-weight="700" font-style="italic" font-size="15" fill="url(#${id}b)" stroke="#000" stroke-opacity=".55" stroke-width=".7" paint-order="stroke">VENXTY</text></g>
     <g transform="translate(22 112) matrix(1 .1406 0 1 0 0)">
       <rect width="128" height="64" rx="3" fill="url(#${id}f)" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
       <rect width="128" height="7" rx="3" fill="#fff" opacity=".24"/><rect y="7" width="128" height="2" fill="#000" opacity=".3"/>
@@ -889,7 +920,7 @@ function caseArt(c){
 }
 async function loadCases(){
   if (!CASES.length) try { CASES = await api('cases'); } catch(e){ return; }
-  $('#cases').innerHTML = CASES.map(c => `<button class="case" data-case="${c.id}" style="--c:${c.color}">${caseArt(c)}<b>${c.name}</b><span class="price">${fmt(c.price)} ${ST}</span></button>`).join('');
+  $('#cases').innerHTML = CASES.map(c => `<button class="case" data-case="${c.id}" style="--c:${c.color}">${caseArt(c)}<b>${c.name}</b><span class="price">${fmt(c.price)} ${ST}<small style="display:block;font-size:10px;color:var(--mute);font-weight:700">${fmtG(c.price)} GRAM</small></span></button>`).join('');
 }
 $('#cases').onclick = e => { const b = e.target.closest('[data-case]'); if (b) openCaseSheet(CASES.find(c => c.id === b.dataset.case)); };
 function giftHtml(g, big){ return nftCard(g, {seed: g.item_id || g.value, cls: big ? 'big' : ''}); }
@@ -897,12 +928,13 @@ let caseSkip = null;
 function openCaseSheet(c){
   modal(`<div class="head" style="justify-content:space-between"><h2>${c.name}</h2><button class="back" onclick="closeModal()">✕</button></div>
     <div class="cas-big" style="--c:${c.color}">${caseArt(c)}</div>
-    <p class="sub" style="text-align:center">В кейсе ${c.items.length} подарков</p>
+    <p class="sub" style="text-align:center">В кейсе ${c.items.length} подарков · цены — рыночные (floor)</p>
     <div id="reel-box"></div>
-    <div id="open-ui"><button class="main" data-n="1">Открыть · ${fmt(c.price)} ${ST}</button>
+    <div id="open-ui"><button class="main" data-n="1">Открыть · ${fmt(c.price)} ${ST} · ${fmtG(c.price)} GRAM</button>
       <div class="multi">${[2,3,4,5,6,7,8,9,10].map(n => `<button data-n="${n}">×${n}<small>${fmt(c.price*n)} ★</small></button>`).join('')}</div></div>
     <div class="dl"><p class="lbl" style="margin-top:16px">Что может выпасть</p>
-    <div class="gifts">${c.items.map(g => giftHtml(g)).join('')}</div></div>`);
+    <div class="gifts">${c.items.map(g => nftCard(g, {seed: g.value, capR: g.chance + '%'})).join('')}</div>
+    <p class="fair">Шансы выпадения реальные. Средняя стоимость дропа — ${RTP}% от цены кейса, одинаково для всех игроков.</p></div>`);
   const sheet = $('#sheet');
   sheet.onclick = async e => {
     if (e.target.closest('#skip-btn, .reel')){ if (caseSkip) caseSkip(); return; }
@@ -945,16 +977,16 @@ async function loadInv(){
   try {
     if (invTab === 'mine'){
       INV = (await api('inventory')).items; const tot = INV.reduce((s,g) => s + g.value, 0);
-      $('#inv-sub').textContent = INV.length ? `${INV.length} шт. · стоимость ${fmt(tot)} ★` : 'Пока пусто — открой кейс или купи в маркете';
+      $('#inv-sub').textContent = INV.length ? `${INV.length} шт. · стоимость ${fmt(tot)} ★ (${G(tot)})` : 'Пока пусто — открой кейс или купи в маркете';
       body.innerHTML = `<div class="gifts">${INV.map(g => nftCard(g, {attr:`data-k="inv:${g.item_id}"`})).join('')}</div>`;
       $('#inv-sellall').style.display = INV.length ? '' : 'none';
     } else if (invTab === 'shop'){
-      await loadCatalog(); $('#inv-sub').textContent = 'Магазин PenisUp: любой подарок за звёзды. Продать обратно можно за его стоимость.';
-      body.innerHTML = rarBar() + `<div class="gifts">${CATALOG.filter(rarOk).map(g => nftCard(g, {seed: g.value, badge: fmt(g.price) + ' ★', attr:`data-k="shop:${g.id}"`})).join('')}</div>`;
+      await loadCatalog(); $('#inv-sub').textContent = 'Магазин VenxtyGifts: любой подарок за звёзды по рыночной цене + 25%. Продать обратно можно за его стоимость.';
+      body.innerHTML = rarBar() + `<div class="gifts">${CATALOG.filter(rarOk).map(g => nftCard(g, {seed: g.value, badge: fmt(g.price) + ' ★', gram: g.price, attr:`data-k="shop:${g.id}"`})).join('')}</div>`;
     } else {
       MK = (await api('market')).items; $('#inv-sub').textContent = 'Лоты игроков. Комиссия продавца 5%.';
       const list = MK.filter(rarOk);
-      body.innerHTML = rarBar() + (list.length ? `<div class="gifts">${list.map(g => nftCard(g, {seed: g.listing_id + 50000, badge: fmt(g.price) + ' ★', attr:`data-k="mk:${g.listing_id}"`})).join('')}</div>` : '<p class="hint">Лотов пока нет. Выставь свой подарок из раздела «Мои».</p>');
+      body.innerHTML = rarBar() + (list.length ? `<div class="gifts">${list.map(g => nftCard(g, {seed: g.listing_id + 50000, badge: fmt(g.price) + ' ★', gram: g.price, attr:`data-k="mk:${g.listing_id}"`})).join('')}</div>` : '<p class="hint">Лотов пока нет. Выставь свой подарок из раздела «Мои».</p>');
     }
   } catch(e){}
 }
@@ -963,16 +995,16 @@ $('#inv-body').onclick = e => {
   const c = e.target.closest('[data-k]'); if (!c) return; const [t, id] = c.dataset.k.split(':');
   if (t === 'inv'){ const g = INV.find(x => x.item_id === +id); if (g) openInv(g); }
   else if (t === 'shop'){ const g = CATALOG.find(x => x.id === id);
-    showGift(g, g.value, `<button class="main" id="act-buy">Купить за ${fmt(g.price)} ★</button>`);
+    showGift(g, g.value, `<button class="main" id="act-buy">Купить за ${fmt(g.price)} ★ · ${fmtG(g.price)} GRAM</button>`);
     $('#act-buy').onclick = async () => { try { await api('shop/buy', {gift_id: g.id}); toast(`Куплено: ${g.name}`); haptic('success'); closeModal(); } catch(e){} }; }
   else if (t === 'mk'){ const g = MK.find(x => x.listing_id === +id); if (!g) return;
-    showGift(g, g.listing_id + 50000, g.mine ? '<button class="main" id="act-cancel">Снять с продажи</button>' : `<div class="hint">Продавец: ${g.seller}</div><button class="main" id="act-buy">Купить за ${fmt(g.price)} ★</button>`);
+    showGift(g, g.listing_id + 50000, g.mine ? '<button class="main" id="act-cancel">Снять с продажи</button>' : `<div class="hint">Продавец: ${g.seller}</div><button class="main" id="act-buy">Купить за ${fmt(g.price)} ★ · ${fmtG(g.price)} GRAM</button>`);
     const ab = $('#act-buy'), ac = $('#act-cancel');
     if (ab) ab.onclick = async () => { try { await api('market/buy', {listing_id: g.listing_id}); toast(`Куплено: ${g.name}`); haptic('success'); closeModal(); loadInv(); } catch(e){ loadInv(); } };
     if (ac) ac.onclick = async () => { try { await api('market/cancel', {listing_id: g.listing_id}); toast('Лот снят'); closeModal(); loadInv(); } catch(e){} }; }
 };
 function openInv(g){
-  showGift(g, g.item_id, `<button class="main" id="act-sell">Продать за ${fmt(g.value)} ★</button>
+  showGift(g, g.item_id, `<button class="main" id="act-sell">Продать за ${fmt(g.value)} ★ · ${fmtG(g.value)} GRAM</button>
     <button id="act-up">В апгрейдер</button>
     <div class="row"><input type="number" id="act-price" inputmode="numeric" placeholder="Цена в маркете, ★" value="${Math.round(g.value*1.1)}"><button id="act-list">Выставить</button></div>`);
   $('#act-sell').onclick = async () => { try { const r = await api('inventory/sell', {items:[g.item_id]}); toast(`Продано: +${fmt(r.total)} ★`); closeModal(); loadInv(); } catch(e){} };
@@ -1270,20 +1302,98 @@ $('#ro-hist').onclick = () => openFeed('roulette');
 /* ---------- Профиль ---------- */
 async function loadMe(){
   try {
-    me = await api('me'); $('#ref-txt').textContent = `Вы оба получите по ${me.ref_bonus} ★. Приглашено: ${me.ref_count}.`;
-    const h = await api('history'), names = {coinflip:'Монета',upgrader:'Апгрейдер',plinko:'Плинко',mines:'Мины',crash:'Краш',case:'Кейс',pinball:'Пинбол',roulette:'Рулетка',sell:'Продажа',welcome:'Бонус',shop_buy:'Покупка',list:'Лот',buy:'Покупка',sold:'Продан лот',promo:'Промокод',invited:'Реферал',invited_by:'Реферал',balance:'Админ',gift:'Подарок'};
+    me = await api('me'); setRates(me.rates); RTP = me.rtp;
+    $('#ref-txt').textContent = (me.ref_bonus ? `Вы оба получите по ${me.ref_bonus} ★. ` : '') + `Приглашено: ${me.ref_count}.`;
+    $('#fair-txt').textContent = `Возврат игроку (RTP) — ${me.rtp}%, одинаковый для всех игроков и игр. Шансы и множители показаны как есть, без скрытых поправок.`;
+    const h = await api('history'), names = {stars:'Stars',gram:'GRAM',refund:'Возврат вывода',coinflip:'Монета',upgrader:'Апгрейдер',plinko:'Плинко',mines:'Мины',crash:'Краш',case:'Кейс',pinball:'Пинбол',roulette:'Рулетка',sell:'Продажа',welcome:'Бонус',shop_buy:'Покупка',list:'Лот',buy:'Покупка',sold:'Продан лот',promo:'Промокод',invited:'Реферал',invited_by:'Реферал',balance:'Админ',gift:'Подарок'};
     $('#hist').innerHTML = h.items.map(r => { const d=r.details||{};
       let net = r.type==='lose' ? -(d.bet||0) : r.type==='win' ? r.amount-(d.bet||0) : r.amount;
-      return `<div><span>${names[r.game]||r.game}</span><span class="${net>=0?'p':'m'}">${net>=0?'+':''}${fmt(net)} ★</span></div>`; }).join('') || '<div>Пока пусто</div>';
+      const lbl = r.type==='deposit' ? 'Пополнение ' + (r.game==='gram'?'GRAM':'★') : r.type==='withdraw' && r.game!=='refund' ? 'Вывод' : (names[r.game]||r.game);
+      return `<div><span>${lbl}</span><span class="${net>=0?'p':'m'}">${net>=0?'+':''}${fmt(net)} ★</span></div>`; }).join('') || '<div>Пока пусто</div>';
   } catch(e){}
 }
 $('#promo-go').onclick = async () => { try { const d = await api('promo', {code:$('#promo').value}); toast(`Промокод активирован: +${fmt(d.amount)} ★`); $('#promo').value=''; loadMe(); } catch(e){} };
 $('#ref-copy').onclick = async () => { if(!me) return; try { await navigator.clipboard.writeText(me.ref_link); toast('Ссылка скопирована'); } catch(e){ toast(me.ref_link); } };
-$('#ref-share').onclick = () => { if(!me) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(me.ref_link) + '&text=' + encodeURIComponent('Заходи в PenisUp!'); tg ? tg.openTelegramLink(u) : window.open(u); };
+$('#ref-share').onclick = () => { if(!me) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(me.ref_link) + '&text=' + encodeURIComponent('Заходи в VenxtyGifts!'); tg ? tg.openTelegramLink(u) : window.open(u); };
+
+
+/* ---------- Кошелёк: пополнение и вывод (★ Stars и GRAM) ---------- */
+$('#bal-box').onclick = () => show('wallet');
+function wTop(){ $('#w-stars').textContent = fmt(balance) + ' ★'; $('#w-gram').textContent = G(balance);
+  $('#w-rate').textContent = `1 GRAM ≈ ${RATE.stars_per_gram} ★ · 1 ★ ≈ $${RATE.star_usd}`; }
+async function loadWallet(){
+  try { W = await api('wallet'); setRates(W.rates); } catch(e){ return; }
+  renderWallet();
+}
+const stLbl = {pending:'На проверке', paid:'Выплачено', rejected:'Отклонено'};
+const dt = ts => new Date(ts*1000).toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+function renderWallet(){
+  wTop(); $$('#w-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === wTab));
+  const el = $('#w-body'); if (!W){ el.innerHTML = ''; return; }
+  const g = W.gram, st = W.stars, w = W.withdraw, wg = W.wager;
+  if (wTab === 'dep'){
+    el.innerHTML = `<div class="card"><p class="lbl">Telegram Stars ★</p>
+      <p class="sub" style="margin:0 0 6px">1 звезда = 1 ★ на балансе</p>
+      <div class="presets">${[100,500,1000,5000].map(n => `<button data-p="${n}">${fmt(n)}</button>`).join('')}</div>
+      <input type="number" id="w-amt" inputmode="numeric" placeholder="Сумма, ★ (от ${st.min})" value="500">
+      <div class="eq" id="w-eq"></div><button class="main" id="w-dep-stars">Пополнить звёздами</button></div>
+      <div class="card"><p class="lbl">GRAM (сеть TON)</p>` + (g.enabled ? `
+      <p class="sub" style="margin:0 0 10px">Отправьте GRAM на адрес с обязательным комментарием. Зачисление автоматическое, обычно за пару минут. Курс: 1 GRAM ≈ ${RATE.stars_per_gram} ★.</p>
+      <p class="lbl">Адрес</p><div class="cp"><code>${g.address}</code><button data-cp="${g.address}">Копировать</button></div>
+      <p class="lbl">Комментарий (обязательно)</p><div class="cp"><code>${g.memo}</code><button data-cp="${g.memo}">Копировать</button></div>
+      <div class="wl-warn">⚠️ Без комментария <b>${g.memo}</b> платёж не будет зачислен. Минимум ${g.min} GRAM. Отправляйте только GRAM (TON).</div>
+      <button class="main" id="w-open-ton">Открыть кошелёк</button>` : '<p class="hint">Пополнение GRAM временно недоступно</p>') + '</div>';
+    wEq();
+  } else if (wTab === 'wd'){
+    const left = wg.left, ok = wg.deposited > 0 && left <= 0;
+    el.innerHTML = `<div class="card"><p class="lbl">Способ вывода</p>
+      <div class="seg" id="w-meth"><button data-m="gram" class="${wdMethod==='gram'?'on':''}">GRAM</button><button data-m="stars" class="${wdMethod==='stars'?'on':''}">Звёзды ★</button></div>
+      <input type="number" id="w-wamt" inputmode="numeric" placeholder="Сумма, ★ (от ${fmt(w.min)})">
+      <div class="presets"><button data-wp="25">25%</button><button data-wp="50">50%</button><button data-wp="75">75%</button><button data-wp="100">Всё</button></div>
+      <div class="eq" id="w-weq"></div>
+      ${wdMethod === 'gram' ? '<input type="text" id="w-addr" placeholder="Ваш TON-адрес (UQ… / EQ…)" autocomplete="off" style="margin-bottom:10px">' : '<p class="hint" style="margin-bottom:10px">Звёзды отправляет администратор вручную в Telegram, обычно в течение суток.</p>'}
+      <div class="wl-warn">${wg.deposited <= 0 ? 'Вывод доступен после первого пополнения.' : left > 0 ? `Для вывода нужен оборот ≥ ${w.wager_x}× от пополнений: сыграно ${fmt(Math.min(wg.have, wg.need))} из ${fmt(wg.need)} ★.` : 'Оборот выполнен — вывод доступен.'}${w.fee_pct ? ` Комиссия ${w.fee_pct}%.` : ''} Одна заявка за раз.</div>
+      <button class="main" id="w-wd-go" ${ok ? '' : 'disabled'}>Вывести</button></div>`;
+    wEq();
+  } else {
+    const dep = W.deposits.map(d => `<div class="wl-row"><span>${d.method === 'gram' ? 'GRAM ' + d.raw : 'Stars ' + d.raw}<small>${dt(d.ts)}</small></span><span class="p">+${fmt(d.stars)} ★</span></div>`).join('') || '<p class="hint">Пополнений пока нет</p>';
+    const wd = W.withdrawals.map(d => `<div class="wl-row"><span>${d.method === 'gram' ? d.payout + ' GRAM' : d.payout + ' ★ Stars'}<small>${dt(d.ts)} · <b class="st-${d.status}">${stLbl[d.status]}</b></small></span><span class="m">−${fmt(d.stars)} ★</span></div>`).join('') || '<p class="hint">Выводов пока нет</p>';
+    el.innerHTML = `<div class="card"><p class="lbl">Пополнения</p>${dep}</div><div class="card"><p class="lbl">Выводы</p>${wd}</div>`;
+  }
+}
+function wEq(){
+  const a = $('#w-amt'), e = $('#w-eq'); if (a && e){ const n = parseInt(a.value) || 0; e.textContent = n ? `${fmt(n)} ★ ${G(n)}` : ''; }
+  const x = $('#w-wamt'), f = $('#w-weq'); if (x && f){ const n = parseInt(x.value) || 0, net = n * (1 - W.withdraw.fee_pct/100);
+    f.textContent = n ? (wdMethod === 'gram' ? `Получите ≈ ${toGram(net).toFixed(4)} GRAM` : `Получите ${fmt(Math.floor(net))} ★`) : ''; }
+}
+$('#w-tabs').onclick = e => { const b = e.target.closest('button'); if (b){ wTab = b.dataset.t; renderWallet(); } };
+$('#w-body').oninput = () => wEq();
+$('#w-body').onclick = async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.p){ $('#w-amt').value = t.dataset.p; wEq(); }
+  else if (t.dataset.wp){ $('#w-wamt').value = Math.floor(balance * +t.dataset.wp / 100); wEq(); }
+  else if (t.dataset.m){ wdMethod = t.dataset.m; renderWallet(); }
+  else if (t.dataset.cp){ try { await navigator.clipboard.writeText(t.dataset.cp); toast('Скопировано'); } catch(err){ toast(t.dataset.cp); } }
+  else if (t.id === 'w-open-ton'){ const u = `https://app.tonkeeper.com/transfer/${W.gram.address}?text=${W.gram.memo}`; tg ? tg.openLink(u) : window.open(u, '_blank'); }
+  else if (t.id === 'w-dep-stars'){
+    const amount = parseInt($('#w-amt').value) || 0; t.disabled = true;
+    try {
+      const d = await api('deposit/stars', {amount});
+      const done = st => { if (st === 'paid'){ toast('Оплата прошла, зачисляем…'); haptic('success'); [1500, 4000].forEach(ms => setTimeout(() => api('me', undefined, true).then(() => curScreen === 'wallet' && loadWallet()).catch(() => {}), ms)); } };
+      tg && tg.openInvoice ? tg.openInvoice(d.link, done) : window.open(d.link, '_blank');
+    } catch(err){}
+    t.disabled = false;
+  }
+  else if (t.id === 'w-wd-go'){
+    const amount = parseInt($('#w-wamt').value) || 0, address = wdMethod === 'gram' ? $('#w-addr').value.trim() : ''; t.disabled = true;
+    try { const d = await api('withdraw', {method: wdMethod, amount, address}); toast('Заявка создана — ждите выплату'); haptic('success'); wTab = 'hist'; await loadWallet(); } catch(err){}
+    t.disabled = false;
+  }
+};
 
 $('#spd-v').textContent = spdTxt(SPD);
 starify(document.body);
-api('me').then(d => { me = d; limits = {min:d.min_bet, max:d.max_bet}; $('#bet').value = Math.max(d.min_bet, 100); }).catch(()=>{});
+api('me').then(d => { me = d; setRates(d.rates); RTP = d.rtp; limits = {min:d.min_bet, max:d.max_bet}; $('#bet').value = Math.max(d.min_bet, 100); }).catch(()=>{});
 </script>
 </body>
 </html>

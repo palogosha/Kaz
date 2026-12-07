@@ -1,7 +1,8 @@
-"""Вся игровая математика — только на сервере. RTP читается из БД и нигде не отдаётся клиенту.
+"""Вся игровая математика — только на сервере.
 
-Принцип: игроку показываются «честные» множители/шансы, а реальная вероятность
-выигрыша умножается на RTP, поэтому матожидание любой стратегии = RTP.
+Единый публичный RTP (config.RTP) одинаков для всех игроков и игр. Никаких персональных
+поправок и скрытых механик: показанные игроку шансы и множители — реальные,
+а преимущество заведения (1 - RTP) заложено в сами множители/таблицы выплат.
 """
 import math
 import random
@@ -21,18 +22,20 @@ def _bet(bet):
 
 
 # ---------------- Коинфлип ----------------
+COIN_MULT = round(2 * config.RTP, 2)  # шанс честные 50%, выплата ×1.9
+
+
 def coinflip(uid, bet, side):
     _bet(bet)
     if side not in ("heads", "tails"):
         raise GameError("Выберите сторону")
     with db.tx() as c:
-        rtp = db.eff_rtp(c, uid)
         db.take_bet(c, uid, "coinflip", bet)
-        win = rng.random() < rtp / 2  # выплата x2 -> EV = rtp
+        win = rng.random() < 0.5
         result = side if win else ("tails" if side == "heads" else "heads")
-        payout = bet * 2 if win else 0
-        db.pay(c, uid, "coinflip", bet, payout, {"side": side, "result": result})
-        return {"win": win, "result": result, "payout": payout, "balance": db.bal(c, uid)}
+        payout = int(bet * COIN_MULT) if win else 0
+        db.pay(c, uid, "coinflip", bet, payout, {"side": side, "result": result, "mult": COIN_MULT})
+        return {"win": win, "result": result, "payout": payout, "mult": COIN_MULT, "balance": db.bal(c, uid)}
 
 
 # (апгрейдер определён ниже, после каталога подарков)
@@ -44,11 +47,14 @@ _RISK = {"low": (0.4, 2.0), "medium": (0.3, 3.0), "high": (0.2, 4.5)}  # (мин
 
 
 def _plinko_table(n, risk):
+    """Множители лунок, масштабированные так, чтобы матожидание честного биномиального падения = RTP."""
     floor_, k = _RISK[risk]
     probs = [math.comb(n, i) / 2 ** n for i in range(n + 1)]
     shape = [(abs(i - n / 2) / (n / 2)) ** k for i in range(n + 1)]
-    a = (0.99 - floor_) / sum(p * s for p, s in zip(probs, shape))  # базовый EV таблицы = 0.99
-    return [round(floor_ + a * s, 2) for s in shape], probs
+    a = (1.0 - floor_) / sum(p * s for p, s in zip(probs, shape))
+    raw = [floor_ + a * s for s in shape]
+    ev = sum(p * m for p, m in zip(probs, raw))
+    return [round(m * config.RTP / ev, 2) for m in raw], probs
 
 
 PLINKO = {(n, r): _plinko_table(n, r) for n in PLINKO_ROWS for r in _RISK}
@@ -64,28 +70,12 @@ def plinko(uid, bet, rows, risk, balls=1):
         raise GameError("Шаров: от 1 до 10")
     if rows not in PLINKO_ROWS or risk not in _RISK:
         raise GameError("Неверные параметры")
-    table, probs = PLINKO[(rows, risk)]
-    r0 = sum(p * m for p, m in zip(probs, table))
-    m_min = min(table)
-    idx_min = table.index(m_min)
+    table, _ = PLINKO[(rows, risk)]
     results = []
     with db.tx() as c:
-        rtp = db.eff_rtp(c, uid)
-        # смесь: с вероятностью q — настоящий плинко, иначе — в «худшую» лунку. EV = rtp
-        q = 1.0 if r0 <= m_min else min(1.0, max(0.0, (rtp - m_min) / (r0 - m_min)))
-        m_max = max(table)
-        idx_max = table.index(m_max)
-        boost = min(1.0, (rtp - r0) / (m_max - r0)) if rtp > r0 and m_max > r0 else 0.0
         for _ in range(balls):
             db.take_bet(c, uid, "plinko", bet)
-            if boost and rng.random() < boost:  # положительная подкрутка: шар чаще в крайнюю лунку
-                path = [1] * idx_max + [0] * (rows - idx_max)
-                rng.shuffle(path)
-            elif rng.random() < q:
-                path = [rng.randint(0, 1) for _ in range(rows)]
-            else:
-                path = [1] * idx_min + [0] * (rows - idx_min)
-                rng.shuffle(path)
+            path = [rng.randint(0, 1) for _ in range(rows)]  # честное падение: каждый колышек 50/50
             slot = sum(path)
             mult = table[slot]
             payout = int(bet * mult)
@@ -99,10 +89,11 @@ N = 25
 
 
 def mines_mult(k, m):
+    """Честный множитель (1/вероятность пройти k клеток) × RTP — преимущество уже в показанном множителе."""
     x = 1.0
     for i in range(k):
         x *= (N - i) / (N - m - i)
-    return min(1000.0, math.floor(x * 100) / 100)
+    return min(1000.0, math.floor(x * config.RTP * 100) / 100)
 
 
 def mines_start(uid, bet, m):
@@ -132,7 +123,6 @@ def mines_open(uid, cell):
     if isinstance(cell, bool) or not isinstance(cell, int) or not 0 <= cell < N:
         raise GameError("Неверная ячейка")
     with db.tx() as c:
-        rtp = db.eff_rtp(c, uid)
         a = db.get_active(c, uid, "mines")
         if not a:
             raise GameError("Нет активной игры")
@@ -140,19 +130,7 @@ def mines_open(uid, cell):
         if cell in d["opened"]:
             raise GameError("Ячейка уже открыта")
         mines = set(d["mines"])
-        hit = cell in mines
-        if not hit and not d["opened"] and rng.random() >= rtp:
-            # «скрытый» эдж на первом шаге: безопасная клетка превращается в мину
-            mines.discard(rng.choice(sorted(mines)))
-            mines.add(cell)
-            hit = True
-        if hit and rtp > 1 and rng.random() < min(0.9, rtp - 1):
-            # положительная подкрутка: мина «уезжает» на свободную клетку
-            free = [i for i in range(N) if i not in mines and i != cell and i not in d["opened"]]
-            if free:
-                mines.discard(cell); mines.add(rng.choice(free))
-                d["mines"] = sorted(mines); hit = False
-        if hit:
+        if cell in mines:
             db.del_active(c, uid, "mines")
             db.pay(c, uid, "mines", bet, 0, {"m": d["m"], "opened": len(d["opened"])})
             return {"safe": False, "finished": True, "mines": sorted(mines), "payout": 0, "balance": db.bal(c, uid)}
@@ -204,7 +182,7 @@ def crash_start(uid, bet):
     crash_status(uid)  # закрыть «зависший» проигранный раунд
     with db.tx() as c:
         u = rng.random()
-        cp = min(1000.0, max(1.0, math.floor(100 * db.eff_rtp(c, uid) / (1 - u)) / 100))  # EV = rtp
+        cp = min(1000.0, max(1.0, math.floor(100 * config.RTP / (1 - u)) / 100))  # EV = RTP
         if db.get_active(c, uid, "crash"):
             raise GameError("Раунд уже идёт")
         db.take_bet(c, uid, "crash", bet)
@@ -242,69 +220,76 @@ def crash_cashout(uid):
 
 # ---------------- Подарки и кейсы ----------------
 # id: (название, эмодзи, стоимость в ★, редкость)
+# Стоимость = реальный floor коллекции на рынке Telegram-подарков, в звёздах (снимок цен: декабрь 2026,
+# источник — ygift.app/giftchecker). Рынок плавает: при необходимости обновите значения в GIFTS вручную.
 GIFTS = {
-    "ginger_cookie": ("Ginger Cookie", "🍪", 12, "common"),
-    "candy_cane": ("Candy Cane", "🍬", 18, "common"),
-    "lol_pop": ("Lol Pop", "🍭", 25, "common"),
-    "easter_egg": ("Easter Egg", "🥚", 35, "common"),
-    "homemade_cake": ("Homemade Cake", "🍰", 40, "common"),
-    "santa_hat": ("Santa Hat", "🎅", 55, "common"),
-    "snow_globe": ("Snow Globe", "🔮", 70, "common"),
-    "jelly_bunny": ("Jelly Bunny", "🐰", 80, "rare"),
-    "spiced_wine": ("Spiced Wine", "🍷", 90, "rare"),
-    "toy_bear": ("Toy Bear", "🧸", 120, "rare"),
-    "lunar_snake": ("Lunar Snake", "🐍", 140, "rare"),
-    "love_candle": ("Love Candle", "🕯️", 150, "rare"),
-    "big_year": ("Big Year", "🎆", 160, "rare"),
-    "berry_box": ("Berry Box", "🍓", 180, "rare"),
-    "evil_eye": ("Evil Eye", "🧿", 200, "rare"),
-    "sakura": ("Sakura Flower", "🌸", 260, "epic"),
-    "cupid_charm": ("Cupid Charm", "💘", 320, "epic"),
-    "light_sword": ("Light Sword", "⚔️", 380, "epic"),
-    "kissed_frog": ("Kissed Frog", "💋", 450, "epic"),
-    "chill_flame": ("Chill Flame", "🔥", 455, "epic"),
-    "jester_hat": ("Jester Hat", "🤡", 500, "epic"),
-    "electric_skull": ("Electric Skull", "💀", 600, "epic"),
-    "vintage_cigar": ("Vintage Cigar", "🚬", 700, "epic"),
-    "swiss_watch": ("Swiss Watch", "⌚", 850, "legendary"),
-    "perfume": ("Perfume Bottle", "🧴", 900, "legendary"),
-    "snoop_dogg": ("Snoop Dogg", "🎤", 1000, "legendary"),
-    "top_hat": ("Top Hat", "🎩", 1100, "legendary"),
-    "bonded_ring": ("Bonded Ring", "🔗", 1250, "legendary"),
-    "signet_ring": ("Signet Ring", "💍", 1400, "legendary"),
-    "neko_helmet": ("Neko Helmet", "🐱", 1600, "legendary"),
-    "loot_bag": ("Loot Bag", "💰", 1800, "legendary"),
-    "genie_lamp": ("Genie Lamp", "🪔", 2200, "legendary"),
-    "ion_gem": ("Ion Gem", "💠", 2600, "mythic"),
-    "mini_oscar": ("Mini Oscar", "🏆", 2800, "mythic"),
-    "astral_shard": ("Astral Shard", "💎", 3000, "mythic"),
-    "heart_locket": ("Heart Locket", "💝", 3500, "mythic"),
-    "precious_peach": ("Precious Peach", "🍑", 4500, "mythic"),
-    "eternal_rose": ("Eternal Rose", "🌹", 6000, "mythic"),
-    "durov_cap": ("Durov's Cap", "🧢", 9000, "mythic"),
-    "plush_pepe": ("Plush Pepe", "🐸", 25000, "mythic"),
+    "chill_flame": ("Chill Flame", "🔥", 320, "common"),
+    "big_year": ("Big Year", "🎆", 340, "common"),
+    "lol_pop": ("Lol Pop", "🍭", 341, "common"),
+    "lunar_snake": ("Lunar Snake", "🐍", 341, "common"),
+    "jester_hat": ("Jester Hat", "🤡", 341, "common"),
+    "candy_cane": ("Candy Cane", "🍬", 351, "common"),
+    "homemade_cake": ("Homemade Cake", "🍰", 359, "common"),
+    "spiced_wine": ("Spiced Wine", "🍷", 362, "common"),
+    "easter_egg": ("Easter Egg", "🥚", 366, "common"),
+    "ginger_cookie": ("Ginger Cookie", "🍪", 373, "common"),
+    "snoop_dogg": ("Snoop Dogg", "🎤", 416, "common"),
+    "light_sword": ("Light Sword", "⚔️", 475, "common"),
+    "santa_hat": ("Santa Hat", "🎅", 533, "common"),
+    "snow_globe": ("Snow Globe", "🔮", 533, "common"),
+    "evil_eye": ("Evil Eye", "🧿", 639, "rare"),
+    "jelly_bunny": ("Jelly Bunny", "🐰", 668, "rare"),
+    "berry_box": ("Berry Box", "🍓", 683, "rare"),
+    "top_hat": ("Top Hat", "🎩", 709, "rare"),
+    "sakura": ("Sakura Flower", "🌸", 727, "rare"),
+    "love_candle": ("Love Candle", "🕯️", 800, "rare"),
+    "cupid_charm": ("Cupid Charm", "💘", 1648, "epic"),
+    "eternal_rose": ("Eternal Rose", "🌹", 2086, "epic"),
+    "electric_skull": ("Electric Skull", "💀", 2123, "epic"),
+    "toy_bear": ("Toy Bear", "🧸", 2346, "epic"),
+    "signet_ring": ("Signet Ring", "💍", 2346, "epic"),
+    "genie_lamp": ("Genie Lamp", "🪔", 2356, "epic"),
+    "neko_helmet": ("Neko Helmet", "🐱", 2719, "epic"),
+    "bonded_ring": ("Bonded Ring", "🔗", 2922, "epic"),
+    "vintage_cigar": ("Vintage Cigar", "🚬", 2933, "epic"),
+    "swiss_watch": ("Swiss Watch", "⌚", 4020, "legendary"),
+    "kissed_frog": ("Kissed Frog", "💋", 4378, "legendary"),
+    "mini_oscar": ("Mini Oscar", "🏆", 4509, "legendary"),
+    "ion_gem": ("Ion Gem", "💠", 5059, "legendary"),
+    "perfume": ("Perfume Bottle", "🧴", 5134, "legendary"),
+    "astral_shard": ("Astral Shard", "💎", 8126, "legendary"),
+    "loot_bag": ("Loot Bag", "💰", 8848, "legendary"),
+    "precious_peach": ("Precious Peach", "🍑", 16281, "mythic"),
+    "durov_cap": ("Durov's Cap", "🧢", 23680, "mythic"),
+    "heart_locket": ("Heart Locket", "💝", 90132, "mythic"),
+    "plush_pepe": ("Plush Pepe", "🐸", 435200, "mythic"),
 }
 
-# id, название, эмодзи, цена ★, цвет, состав
+# id, название, эмодзи, цена ★, цвет, состав. Цена кейса ≈ средний дроп / RTP, состав подобран под реальные цены.
 CASES = [
-    ("starter", "Новичок", "🎁", 25, "#ff4d5a",
-     ["ginger_cookie", "candy_cane", "lol_pop", "homemade_cake", "santa_hat", "jelly_bunny", "toy_bear"]),
-    ("sweet", "Сладкий", "🍬", 50, "#ff7a45",
-     ["lol_pop", "homemade_cake", "santa_hat", "snow_globe", "spiced_wine", "lunar_snake", "love_candle", "evil_eye"]),
-    ("cozy", "Уютный", "❄️", 100, "#4da3ff",
-     ["snow_globe", "spiced_wine", "toy_bear", "big_year", "berry_box", "evil_eye", "sakura", "cupid_charm", "light_sword"]),
-    ("love", "Любовь", "💘", 250, "#ff4fa3",
-     ["berry_box", "sakura", "cupid_charm", "light_sword", "kissed_frog", "jester_hat", "electric_skull", "vintage_cigar", "perfume"]),
-    ("magic", "Магия", "🔮", 500, "#b46bff",
-     ["cupid_charm", "light_sword", "kissed_frog", "chill_flame", "electric_skull", "vintage_cigar", "swiss_watch", "top_hat"]),
-    ("gold", "Золото", "🪙", 1000, "#ffb020",
-     ["chill_flame", "vintage_cigar", "swiss_watch", "perfume", "snoop_dogg", "top_hat", "bonded_ring", "signet_ring", "neko_helmet", "loot_bag"]),
-    ("platinum", "Платина", "💎", 2500, "#6fe3ff",
-     ["snoop_dogg", "signet_ring", "neko_helmet", "loot_bag", "genie_lamp", "ion_gem", "mini_oscar", "astral_shard", "heart_locket", "precious_peach"]),
-    ("legend", "Легенда", "👑", 5000, "#ffd24a",
-     ["genie_lamp", "ion_gem", "mini_oscar", "astral_shard", "heart_locket", "precious_peach", "eternal_rose", "durov_cap"]),
-    ("mythic", "Мифик", "🐸", 10000, "#3ddc84",
-     ["heart_locket", "astral_shard", "precious_peach", "eternal_rose", "durov_cap", "plush_pepe"]),
+    ("starter", "Новичок", "🎁", 400, "#ff4d5a",
+     ["chill_flame", "big_year", "lol_pop", "lunar_snake", "jester_hat", "candy_cane", "homemade_cake",
+      "ginger_cookie", "snoop_dogg", "light_sword", "santa_hat", "jelly_bunny", "love_candle", "cupid_charm"]),
+    ("sweet", "Сладкий", "🍬", 800, "#ff7a45",
+     ["ginger_cookie", "snoop_dogg", "light_sword", "santa_hat", "snow_globe", "evil_eye", "jelly_bunny",
+      "berry_box", "top_hat", "sakura", "love_candle", "cupid_charm", "toy_bear"]),
+    ("cozy", "Уютный", "❄️", 1500, "#4da3ff",
+     ["love_candle", "cupid_charm", "eternal_rose", "electric_skull", "toy_bear", "signet_ring",
+      "genie_lamp", "neko_helmet", "bonded_ring", "vintage_cigar", "swiss_watch"]),
+    ("love", "Любовь", "💘", 3000, "#ff4fa3",
+     ["cupid_charm", "eternal_rose", "electric_skull", "toy_bear", "genie_lamp", "neko_helmet",
+      "vintage_cigar", "swiss_watch", "kissed_frog", "mini_oscar", "ion_gem"]),
+    ("magic", "Магия", "🔮", 6000, "#b46bff",
+     ["neko_helmet", "vintage_cigar", "swiss_watch", "kissed_frog", "mini_oscar", "ion_gem", "perfume",
+      "astral_shard", "loot_bag"]),
+    ("gold", "Золото", "🪙", 12000, "#ffb020",
+     ["swiss_watch", "ion_gem", "perfume", "astral_shard", "loot_bag", "precious_peach"]),
+    ("platinum", "Платина", "💎", 25000, "#6fe3ff",
+     ["ion_gem", "astral_shard", "loot_bag", "precious_peach", "durov_cap", "heart_locket"]),
+    ("legend", "Легенда", "👑", 60000, "#ffd24a",
+     ["loot_bag", "precious_peach", "durov_cap", "heart_locket"]),
+    ("mythic", "Мифик", "🐸", 150000, "#3ddc84",
+     ["precious_peach", "durov_cap", "heart_locket", "plush_pepe"]),
 ]
 CASE_BY_ID = {c[0]: c for c in CASES}
 
@@ -339,9 +324,21 @@ def _pick(weights):
     return len(weights) - 1
 
 
+def case_odds(case):
+    """Реальные вероятности выпадения предметов кейса (те же веса, что использует open_case)."""
+    _, _, _, price, _, pool = case
+    w = _tilt([GIFTS[g][2] for g in pool], config.RTP * price)
+    tot = sum(w)
+    return {g: x / tot for g, x in zip(pool, w)}
+
+
 def cases_config():
-    return [{"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4],
-             "items": sorted((_gift(g) for g in c[5]), key=lambda g: g["value"])} for c in CASES]
+    out = []
+    for c in CASES:
+        odds = case_odds(c)
+        items = sorted(({**_gift(g), "chance": round(odds[g] * 100, 2)} for g in c[5]), key=lambda g: g["value"])
+        out.append({"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4], "items": items})
+    return out
 
 
 def open_case(uid, case_id, count=1):
@@ -353,7 +350,7 @@ def open_case(uid, case_id, count=1):
     vals = [GIFTS[g][2] for g in pool]
     drops = []
     with db.tx() as c:
-        w = _tilt(vals, db.eff_rtp(c, uid) * price)
+        w = _tilt(vals, config.RTP * price)
         for _ in range(count):
             db.take_bet(c, uid, "case", price)
             gid = pool[_pick(w)]
@@ -370,7 +367,7 @@ def inventory(uid):
 
 # ---------------- Пинбол ----------------
 # (порог очков, награда в ★ при цене шара 5★)
-PIN_TIERS = [(120, 1), (225, 2), (265, 3), (290, 4), (305, 5), (400, 6), (530, 8), (635, 12), (745, 20), (950, 455)]
+PIN_TIERS = [(120, 1), (225, 2), (265, 3), (290, 4), (305, 5), (400, 6), (530, 8), (635, 12), (745, 20), (950, 320)]
 PIN_PRICES = (5, 10, 25, 50)
 PIN_BALLS = (1, 2, 3, 5)
 
@@ -408,7 +405,7 @@ def pinball(uid, price, balls):
     mult = bet // 5  # награды в таблице — для 5★
     stars = [0] + [s for _, s in PIN_TIERS]
     with db.tx() as c:
-        w = _tilt(stars, db.eff_rtp(c, uid) * 5)
+        w = _tilt(stars, config.RTP * 5)
         tier = _pick(w)  # 0 — ниже первой награды
         lo = PIN_TIERS[tier - 1][0] if tier else 0
         hi = (PIN_TIERS[tier][0] - 1) if tier < len(PIN_TIERS) else lo + 150
@@ -447,21 +444,20 @@ def upgrader(uid, bet, chance, items=None, target=""):
             raise GameError("Добавьте ставку или подарок")
         if target:
             tv = GIFTS[target][2]
-            chance = round(stake / tv * 100, 1)
+            chance = round(stake * config.RTP / tv * 100, 1)   # реальный шанс (уже с учётом RTP)
             if not 1 <= chance <= 90:
                 raise GameError("Для этой цели ставка слишком мала или велика (шанс 1–90%)")
             mult = round(tv / stake, 2)
             prize = tv
         else:
-            chance = round(float(chance), 1)
-            mult = round(100 / chance, 2)
+            chance = round(float(chance), 1)                    # реальный шанс, как показано игроку
+            mult = round(100 * config.RTP / chance, 2)          # выплата уже с учётом RTP
             prize = int(stake * mult)
-        rtp = db.eff_rtp(c, uid)
         if bet:
             db.take_bet(c, uid, "upgrader", bet)
         for r in rows:
             c.execute("DELETE FROM inventory WHERE id=?", (r["id"],))
-        win = rng.random() < rtp * chance / 100  # EV = rtp
+        win = rng.random() < chance / 100
         pos = rng.uniform(0, chance) if win else rng.uniform(chance, 100)
         gift, stars = None, 0
         if win:

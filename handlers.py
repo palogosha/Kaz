@@ -2,10 +2,13 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo)
+from aiogram.types import (CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message,
+                           PreCheckoutQuery, WebAppInfo)
 
 import config
 import db
+import rates
+import wallet
 
 router = Router()
 admin = Router()
@@ -15,8 +18,12 @@ admin.callback_query.filter(F.from_user.id == config.ADMIN_ID)
 
 def play_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔥 Открыть PenisUp", web_app=WebAppInfo(url=config.WEBAPP_URL))]
+        [InlineKeyboardButton(text="🎁 Открыть VenxtyGifts", web_app=WebAppInfo(url=config.WEBAPP_URL))]
     ])
+
+
+def fmt_bal(stars: int) -> str:
+    return f"{stars:,} ★ ≈ {rates.stars_to_gram(stars):.2f} GRAM".replace(",", " ")
 
 
 def name_of(m: Message):
@@ -30,24 +37,51 @@ async def start(m: Message, command: CommandObject, bot: Bot):
     if command.args and command.args.startswith("ref_") and command.args[4:].isdigit():
         ref = int(command.args[4:])
     is_new, ref_uid = db.ensure_user(m.from_user.id, name_of(m), ref)
-    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в PenisUp! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Звёзды ★ виртуальные."
-    if is_new:
+    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в VenxtyGifts! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Баланс в звёздах ★ и GRAM, пополнение и вывод — в разделе «Кошелёк». Возврат игроку (RTP) одинаков для всех: {config.RTP * 100:g}%."
+    if is_new and config.START_BALANCE:
         text += f"\n\n🎁 Приветственный бонус: {config.START_BALANCE} ★."
-        if ref_uid:
+        if ref_uid and config.REF_BONUS:
             text += f"\nЗа приглашение вам обоим начислено по {config.REF_BONUS}."
-    text += f"\n\n💰 Баланс: {db.balance(m.from_user.id)} ★"
+    text += f"\n\n💰 Баланс: {fmt_bal(db.balance(m.from_user.id))}"
     await m.answer(text, reply_markup=play_kb())
-    if ref_uid:
+    if ref_uid and config.REF_BONUS:
         try:
             await bot.send_message(ref_uid, f"🎉 {name_of(m)} зашёл по вашей ссылке. Вам начислено {config.REF_BONUS} ★.")
         except Exception:
             pass
 
 
+# ---------------- пополнение Telegram Stars ----------------
+@router.pre_checkout_query()
+async def pre_checkout(q: PreCheckoutQuery):
+    ok = q.currency == "XTR" and q.invoice_payload.startswith(f"dep:{q.from_user.id}:")
+    await q.answer(ok=ok, error_message=None if ok else "Платёж недействителен")
+
+
+@router.message(F.successful_payment)
+async def paid(m: Message):
+    sp = m.successful_payment
+    if sp.currency != "XTR" or not sp.invoice_payload.startswith(f"dep:{m.from_user.id}:"):
+        return
+    db.ensure_user(m.from_user.id, name_of(m))
+    new = db.credit_deposit(m.from_user.id, "stars", sp.total_amount, sp.total_amount, "tg:" + sp.telegram_payment_charge_id)
+    if new is not None:
+        await m.answer(f"✅ Пополнение: +{sp.total_amount} ★\n💰 Баланс: {fmt_bal(new)}", reply_markup=play_kb())
+
+
+@router.message(Command("wallet"))
+async def wallet_cmd(m: Message):
+    db.ensure_user(m.from_user.id, name_of(m))
+    r = rates.snapshot()
+    await m.answer(f"💳 Кошелёк\n💰 Баланс: {fmt_bal(db.balance(m.from_user.id))}\n"
+                   f"Курс: 1 GRAM ≈ {r['stars_per_gram']:g} ★\n\nПополнение и вывод — в приложении, раздел «Кошелёк».",
+                   reply_markup=play_kb())
+
+
 @router.message(Command("balance"))
 async def balance(m: Message):
     db.ensure_user(m.from_user.id, name_of(m))
-    await m.answer(f"💰 Баланс: {db.balance(m.from_user.id)} ★", reply_markup=play_kb())
+    await m.answer(f"💰 Баланс: {fmt_bal(db.balance(m.from_user.id))}", reply_markup=play_kb())
 
 
 @router.message(Command("ref"))
@@ -56,7 +90,7 @@ async def ref(m: Message, bot: Bot):
     me = await bot.get_me()
     await m.answer(
         f"🔗 Ваша ссылка:\nhttps://t.me/{me.username}?start=ref_{m.from_user.id}\n\n"
-        f"Приглашено: {db.ref_count(m.from_user.id)}. За каждого друга вы оба получаете по {config.REF_BONUS} ★."
+        f"Приглашено: {db.ref_count(m.from_user.id)}." + (f" За каждого друга вы оба получаете по {config.REF_BONUS} ★." if config.REF_BONUS else "")
     )
 
 
@@ -67,7 +101,7 @@ async def promo(m: Message, command: CommandObject):
         return await m.answer("Использование: /promo КОД")
     try:
         amount, bal = db.redeem_promo(m.from_user.id, command.args)
-        await m.answer(f"🎉 Промокод активирован: +{amount}\n💰 Баланс: {bal} ★")
+        await m.answer(f"🎉 Промокод активирован: +{amount}\n💰 Баланс: {fmt_bal(bal)}")
     except db.GameError as e:
         await m.answer(f"❌ {e}")
 
@@ -92,8 +126,6 @@ def fmt_logs(rows, with_user=False):
 class A(StatesGroup):
     give = State()
     promo = State()
-    rtp = State()
-    luck = State()
     gift = State()
 
 
@@ -101,8 +133,8 @@ def admin_kb():
     b = lambda t, d: InlineKeyboardButton(text=t, callback_data=d)
     return InlineKeyboardMarkup(inline_keyboard=[
         [b("📊 Статистика", "adm:stats"), b("📜 Логи", "adm:logs")],
-        [b("🎯 RTP", "adm:rtp"), b("💰 Баланс игрока", "adm:give")],
-        [b("🍀 Подкрутка игрока", "adm:luck"), b("👥 Игроки", "adm:players")],
+        [b("📤 Выводы", "adm:wd"), b("📥 Пополнения", "adm:deps")],
+        [b("💰 Баланс игрока", "adm:give"), b("👥 Игроки", "adm:players")],
         [b("🎁 Выдать подарок", "adm:gift"), b("🎟 Создать промокод", "adm:promo")],
     ])
 
@@ -120,8 +152,10 @@ async def a_stats(cq: CallbackQuery):
     await cq.message.answer(
         f"📊 Статистика\nИгроков: {s['users']}\nРаундов: {s['rounds']}\n"
         f"Сумма ставок: {s['bets']}\nСумма выигрышей: {s['wins']}\n"
-        f"Прибыль заведения: {s['bets'] - s['wins']}\nФактический RTP: {real}\n"
-        f"★ на руках: {s['balances']}", reply_markup=admin_kb())
+        f"Прибыль заведения: {s['bets'] - s['wins']}\nФактический RTP: {real} (заявлен {config.RTP * 100:g}%)\n"
+        f"★ на руках: {s['balances']}\n\n"
+        f"Пополнено звёздами: {s['dep_stars']} ★\nПополнено GRAM: {s['dep_gram']} ★-экв.\n"
+        f"Выплачено: {s['wd_paid']} ★ · в очереди: {s['wd_pending']} ★", reply_markup=admin_kb())
     await cq.answer()
 
 
@@ -131,21 +165,43 @@ async def a_logs(cq: CallbackQuery):
     await cq.answer()
 
 
-@admin.callback_query(F.data == "adm:rtp")
-async def a_rtp(cq: CallbackQuery, state: FSMContext):
-    await state.set_state(A.rtp)
-    await cq.message.answer(f"Текущий RTP: {db.get_rtp() * 100:g}%\nВведите новое значение (50–99):")
+@admin.callback_query(F.data == "adm:wd")
+async def a_wd(cq: CallbackQuery):
+    rows = db.pending_withdrawals()
+    if not rows:
+        await cq.message.answer("Заявок на вывод нет.", reply_markup=admin_kb())
+    for w in rows:
+        await cq.message.answer(wallet.wd_text(w), reply_markup=wallet.wd_kb(w["id"]))
     await cq.answer()
 
 
-@admin.message(A.rtp)
-async def a_rtp_set(m: Message, state: FSMContext):
+@admin.callback_query(F.data.startswith("wd:"))
+async def a_wd_resolve(cq: CallbackQuery, bot: Bot):
+    _, act, wid = cq.data.split(":")
+    ok = act == "ok"
     try:
-        db.set_rtp(float((m.text or "").replace(",", ".")))
-    except (ValueError, db.GameError):
-        return await m.answer("Введите число от 50 до 99.")
-    await state.clear()
-    await m.answer(f"✅ RTP = {db.get_rtp() * 100:g}%", reply_markup=admin_kb())
+        w, new_bal = db.resolve_withdrawal(int(wid), ok)
+    except db.GameError as e:
+        return await cq.answer(str(e), show_alert=True)
+    await cq.message.edit_text(wallet.wd_text(w) + ("\n\n✅ Выплачено" if ok else "\n\n❌ Отклонено, ★ возвращены"))
+    try:
+        if ok:
+            await bot.send_message(w["user_id"], f"✅ Вывод #{wid} выплачен: {w['payout']} {'GRAM' if w['method'] == 'gram' else '★'}.")
+        else:
+            await bot.send_message(w["user_id"], f"❌ Вывод #{wid} отклонён, {w['stars']} ★ возвращены на баланс.")
+    except Exception:
+        pass
+    await cq.answer("Готово")
+
+
+@admin.callback_query(F.data == "adm:deps")
+async def a_deps(cq: CallbackQuery):
+    import datetime as dt
+    rows = db.recent_deposits(20)
+    text = "\n".join(f"{dt.datetime.fromtimestamp(r['ts']).strftime('%d.%m %H:%M')} [{r['user_id']}] "
+                     f"{r['method']} {r['raw']} → +{r['stars']} ★" for r in rows)
+    await cq.message.answer(text or "Пополнений нет.", reply_markup=admin_kb())
+    await cq.answer()
 
 
 @admin.callback_query(F.data == "adm:give")
@@ -189,37 +245,10 @@ async def a_promo_set(m: Message, state: FSMContext):
     await m.answer(f"✅ Промокод {code.upper()}: +{amount}, активаций: {uses}", reply_markup=admin_kb())
 
 
-# ---- подкрутка шансов конкретным игрокам (виртуальная валюта) ----
-@admin.callback_query(F.data == "adm:luck")
-async def a_luck(cq: CallbackQuery, state: FSMContext):
-    await state.set_state(A.luck)
-    rows = db.luck_list()
-    cur = "\n".join(f"{r['id']} {r['name']}: {r['luck']:+d}%" for r in rows) or "пока ни у кого"
-    await cq.message.answer(
-        "Введите: ID_игрока процент (от -100 до 100)\n"
-        "+ повышает шансы игрока, − понижает, 0 — сброс.\nПример: 123456 25\n\n"
-        f"Сейчас подкручены:\n{cur}")
-    await cq.answer()
-
-
-@admin.message(A.luck)
-async def a_luck_set(m: Message, state: FSMContext):
-    p = (m.text or "").split()
-    try:
-        uid, pct = int(p[0]), int(p[1])
-        db.set_luck(uid, pct)
-    except (ValueError, IndexError):
-        return await m.answer("Формат: ID процент")
-    except db.GameError as e:
-        return await m.answer(f"❌ {e}")
-    await state.clear()
-    await m.answer(f"✅ Игрок {uid}: подкрутка {pct:+d}%", reply_markup=admin_kb())
-
-
 @admin.callback_query(F.data == "adm:players")
 async def a_players(cq: CallbackQuery):
     rows = db.players(25)
-    text = "\n".join(f"{r['id']} {r['name']} · {r['balance']}★ · luck {r['luck']:+d}%" for r in rows)
+    text = "\n".join(f"{r['id']} {r['name']} · {r['balance']}★ · пополнено {r['deposited']}★" for r in rows)
     await cq.message.answer(text or "Игроков нет.", reply_markup=admin_kb())
     await cq.answer()
 

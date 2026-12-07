@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     referred_by INTEGER,
     created_at INTEGER,
     last_seen INTEGER,
-    luck INTEGER NOT NULL DEFAULT 0
+    deposited INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS inventory (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,6 +84,30 @@ CREATE TABLE IF NOT EXISTS roulette_bets (
 );
 CREATE INDEX IF NOT EXISTS idx_rb_open ON roulette_bets (settled, round_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS deposits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    method TEXT NOT NULL,          -- stars | gram
+    raw TEXT,                      -- сколько оплачено: звёзды или GRAM
+    stars INTEGER NOT NULL,        -- сколько ★ зачислено
+    ref TEXT NOT NULL UNIQUE,      -- id платежа Telegram / хеш транзакции TON (защита от двойного зачисления)
+    ts INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_dep_user ON deposits (user_id, id);
+CREATE TABLE IF NOT EXISTS withdrawals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    method TEXT NOT NULL,          -- stars | gram
+    stars INTEGER NOT NULL,        -- списано ★
+    payout TEXT,                   -- к выплате: ★ или GRAM (строкой)
+    address TEXT,                  -- TON-адрес (для gram)
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending | paid | rejected
+    note TEXT,
+    ts INTEGER,
+    done_ts INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_wd_user ON withdrawals (user_id, id);
+CREATE INDEX IF NOT EXISTS idx_wd_status ON withdrawals (status, id);
 CREATE TABLE IF NOT EXISTS active_games (
     user_id INTEGER, game TEXT, bet INTEGER, data TEXT, started REAL,
     PRIMARY KEY (user_id, game)
@@ -100,9 +124,8 @@ def init():
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
         cols = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
-        if "luck" not in cols:  # миграция старых баз
-            conn.execute("ALTER TABLE users ADD COLUMN luck INTEGER NOT NULL DEFAULT 0")
-        conn.execute("INSERT OR IGNORE INTO settings VALUES ('rtp', ?)", (str(config.DEFAULT_RTP),))
+        if "deposited" not in cols:  # миграция старых баз
+            conn.execute("ALTER TABLE users ADD COLUMN deposited INTEGER NOT NULL DEFAULT 0")
 
 
 @contextmanager
@@ -121,21 +144,6 @@ def tx():
 def q(sql, args=()):
     with lock:
         return conn.execute(sql, args).fetchall()
-
-
-# ---------- настройки / RTP ----------
-def get_rtp() -> float:
-    rows = q("SELECT value FROM settings WHERE key='rtp'")
-    pct = float(rows[0]["value"]) if rows else config.DEFAULT_RTP
-    return min(99.0, max(50.0, pct)) / 100
-
-
-def set_rtp(pct: float):
-    if not 50 <= pct <= 99:
-        raise GameError("RTP должен быть от 50 до 99")
-    with tx() as c:
-        c.execute("INSERT OR REPLACE INTO settings VALUES ('rtp', ?)", (str(pct),))
-        log(c, 0, "admin", "rtp", int(pct), {"rtp": pct})
 
 
 # ---------- логи и баланс ----------
@@ -266,6 +274,10 @@ def stats():
             "bets": one("SELECT SUM(amount) FROM logs WHERE type='bet'"),
             "wins": one("SELECT SUM(amount) FROM logs WHERE type='win'"),
             "balances": one("SELECT SUM(balance) FROM users"),
+            "dep_stars": one("SELECT SUM(stars) FROM deposits WHERE method='stars'"),
+            "dep_gram": one("SELECT SUM(stars) FROM deposits WHERE method='gram'"),
+            "wd_paid": one("SELECT SUM(stars) FROM withdrawals WHERE status='paid'"),
+            "wd_pending": one("SELECT SUM(stars) FROM withdrawals WHERE status='pending'"),
         }
 
 
@@ -276,8 +288,6 @@ def recent_logs(limit=20, uid=None, hide_bets=False):
         args.append(uid)
     if hide_bets:
         sql += " AND type!='bet'"
-    if uid is not None:  # служебные записи (подкрутка) игрок видеть не должен
-        sql += " AND NOT (type='admin' AND game='luck')"
     sql += " ORDER BY id DESC LIMIT ?"
     args.append(limit)
     return [dict(r) for r in q(sql, args)]
@@ -298,33 +308,8 @@ def wins_feed(game, uid=None, limit=30):
     return [dict(r) for r in q(sql, args)]
 
 
-# ---------- подкрутка (только админ, клиенту не отдаётся) ----------
-LUCK_MAX = 100
-
-
-def eff_rtp(c, uid) -> float:
-    """Глобальный RTP с поправкой на персональную подкрутку игрока (%)."""
-    r = c.execute("SELECT luck FROM users WHERE id=?", (uid,)).fetchone()
-    luck = r["luck"] if r else 0
-    return min(2.0, max(0.0, get_rtp() * (1 + luck / 100)))
-
-
-def set_luck(uid, pct):
-    if not -LUCK_MAX <= pct <= LUCK_MAX:
-        raise GameError(f"Подкрутка: от -{LUCK_MAX} до {LUCK_MAX}")
-    with tx() as c:
-        if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
-            raise GameError("Игрок не найден")
-        c.execute("UPDATE users SET luck=? WHERE id=?", (int(pct), uid))
-        log(c, uid, "admin", "luck", int(pct))
-
-
-def luck_list():
-    return [dict(r) for r in q("SELECT id, name, balance, luck FROM users WHERE luck!=0 ORDER BY luck DESC")]
-
-
 def players(limit=20):
-    return [dict(r) for r in q("SELECT id, name, balance, luck FROM users ORDER BY last_seen DESC LIMIT ?", (limit,))]
+    return [dict(r) for r in q("SELECT id, name, balance, deposited FROM users ORDER BY last_seen DESC LIMIT ?", (limit,))]
 
 
 # ---------- инвентарь подарков ----------
@@ -352,3 +337,89 @@ def sell_gifts(uid, item_ids=None):
         c.execute("UPDATE users SET balance = balance + ? WHERE id=?", (total, uid))
         log(c, uid, "bonus", "sell", total, {"count": len(rows)})
         return total, bal(c, uid)
+
+
+# ---------- кошелёк: пополнения и выводы ----------
+def credit_deposit(uid, method, raw, stars, ref):
+    """Зачислить пополнение. ref уникален: повторная обработка того же платежа ничего не делает.
+    Возвращает новый баланс или None, если платёж уже был зачислен."""
+    if stars <= 0:
+        return None
+    with tx() as c:
+        if c.execute("SELECT 1 FROM deposits WHERE ref=?", (ref,)).fetchone():
+            return None
+        if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+            return None
+        c.execute("INSERT INTO deposits (user_id, method, raw, stars, ref, ts) VALUES (?,?,?,?,?,?)",
+                  (uid, method, str(raw), stars, ref, int(time.time())))
+        c.execute("UPDATE users SET balance = balance + ?, deposited = deposited + ? WHERE id=?", (stars, stars, uid))
+        log(c, uid, "deposit", method, stars, {"raw": str(raw), "ref": ref})
+        return bal(c, uid)
+
+
+def wagered(c, uid) -> int:
+    r = c.execute("SELECT COALESCE(SUM(amount),0) s FROM logs WHERE user_id=? AND type='bet'", (uid,)).fetchone()
+    return r["s"]
+
+
+def wager_state(uid):
+    """Сколько нужно прокрутить перед выводом: оборот >= WAGER_X * сумма пополнений."""
+    with lock:
+        c = conn
+        dep = c.execute("SELECT deposited FROM users WHERE id=?", (uid,)).fetchone()
+        dep = dep["deposited"] if dep else 0
+        need = int(dep * config.WAGER_X)
+        have = wagered(c, uid)
+        return {"deposited": dep, "need": need, "have": have, "left": max(0, need - have)}
+
+
+def create_withdrawal(uid, method, stars, payout, address):
+    """Списать ★ и поставить заявку на вывод в очередь."""
+    if stars < config.MIN_WITHDRAW:
+        raise GameError(f"Минимальный вывод: {config.MIN_WITHDRAW} ★")
+    with tx() as c:
+        w = wager_state(uid)
+        if w["deposited"] <= 0:
+            raise GameError("Вывод доступен после первого пополнения")
+        if w["left"] > 0:
+            raise GameError(f"Сначала прокрутите ещё {w['left']} ★ в играх (оборот ≥ {config.WAGER_X:g}× от пополнений)")
+        if c.execute("SELECT 1 FROM withdrawals WHERE user_id=? AND status='pending'", (uid,)).fetchone():
+            raise GameError("У вас уже есть необработанная заявка на вывод")
+        cur = c.execute("UPDATE users SET balance = balance - ? WHERE id=? AND balance >= ?", (stars, uid, stars))
+        if cur.rowcount != 1:
+            raise GameError("Недостаточно средств")
+        cur = c.execute("INSERT INTO withdrawals (user_id, method, stars, payout, address, ts) VALUES (?,?,?,?,?,?)",
+                        (uid, method, stars, str(payout), address, int(time.time())))
+        log(c, uid, "withdraw", method, -stars, {"payout": str(payout), "address": address})
+        return cur.lastrowid, bal(c, uid)
+
+
+def resolve_withdrawal(wid, ok, note=""):
+    """Админ: ok=True — выплачено, False — отклонено (★ возвращаются). Возвращает (заявка, новый баланс)."""
+    with tx() as c:
+        w = c.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone()
+        if not w:
+            raise GameError("Заявка не найдена")
+        if w["status"] != "pending":
+            raise GameError("Заявка уже обработана")
+        c.execute("UPDATE withdrawals SET status=?, note=?, done_ts=? WHERE id=?",
+                  ("paid" if ok else "rejected", note, int(time.time()), wid))
+        if not ok:
+            c.execute("UPDATE users SET balance = balance + ? WHERE id=?", (w["stars"], w["user_id"]))
+            log(c, w["user_id"], "withdraw", "refund", w["stars"], {"id": wid})
+        return dict(w), bal(c, w["user_id"])
+
+
+def user_wallet(uid):
+    deps = [dict(r) for r in q("SELECT id, method, raw, stars, ts FROM deposits WHERE user_id=? ORDER BY id DESC LIMIT 15", (uid,))]
+    wds = [dict(r) for r in q("SELECT id, method, stars, payout, address, status, ts FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 15", (uid,))]
+    return {"deposits": deps, "withdrawals": wds, "wager": wager_state(uid)}
+
+
+def pending_withdrawals(limit=20):
+    return [dict(r) for r in q("SELECT w.*, u.name FROM withdrawals w LEFT JOIN users u ON u.id=w.user_id "
+                               "WHERE w.status='pending' ORDER BY w.id LIMIT ?", (limit,))]
+
+
+def recent_deposits(limit=20):
+    return [dict(r) for r in q("SELECT d.*, u.name FROM deposits d LEFT JOIN users u ON u.id=d.user_id ORDER BY d.id DESC LIMIT ?", (limit,))]
