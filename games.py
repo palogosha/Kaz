@@ -22,7 +22,7 @@ def _bet(bet):
 
 
 # ---------------- Коинфлип ----------------
-COIN_MULT = round(2 * config.RTP, 2)  # шанс честные 50%, выплата ×1.9
+COIN_MULT = round(2 * config.RTP, 2)  # шанс честные 50%, выплата 2×RTP
 
 
 def coinflip(uid, bet, side):
@@ -262,6 +262,33 @@ GIFTS = {
     "precious_peach": ("Precious Peach", "🍑", 16281, "mythic"),
     "durov_cap": ("Durov's Cap", "🧢", 23680, "mythic"),
     "heart_locket": ("Heart Locket", "💝", 90132, "mythic"),
+    # --- обычные подарки Telegram (цена в ★ фиксирована магазином Telegram) ---
+    "reg_heart": ("Сердце", "❤️", 15, "common"),
+    "reg_bear": ("Мишка", "🧸", 15, "common"),
+    "reg_rose": ("Роза", "🌹", 25, "common"),
+    "reg_gift": ("Подарок", "🎁", 25, "common"),
+    "reg_cake": ("Торт", "🎂", 50, "common"),
+    "reg_bouquet": ("Букет", "💐", 50, "common"),
+    "reg_rocket": ("Ракета", "🚀", 50, "common"),
+    "reg_champagne": ("Шампанское", "🍾", 50, "common"),
+    "reg_trophy": ("Кубок", "🏆", 100, "rare"),
+    "reg_ring": ("Кольцо", "💍", 100, "rare"),
+    "reg_diamond": ("Алмаз", "💎", 100, "rare"),
+    # --- ещё NFT-подарки (цены ориентировочные, обновляйте по рынку) ---
+    "hex_pot": ("Hex Pot", "🍯", 690, "rare"),
+    "witch_hat": ("Witch Hat", "🧙", 760, "rare"),
+    "star_notepad": ("Star Notepad", "📒", 840, "rare"),
+    "desk_calendar": ("Desk Calendar", "📆", 395, "common"),
+    "xmas_stocking": ("Xmas Stocking", "🧦", 380, "common"),
+    "party_sparkler": ("Party Sparkler", "🎇", 330, "common"),
+    "voodoo_doll": ("Voodoo Doll", "🪆", 1750, "epic"),
+    "magic_potion": ("Magic Potion", "🧪", 2250, "epic"),
+    "love_potion": ("Love Potion", "💗", 2480, "epic"),
+    "mighty_arm": ("Mighty Arm", "💪", 2650, "epic"),
+    "scared_cat": ("Scared Cat", "🙀", 3100, "legendary"),
+    "diamond_ring": ("Diamond Ring", "💎", 5400, "legendary"),
+    "nail_bracelet": ("Nail Bracelet", "📿", 6200, "legendary"),
+    "bow_tie": ("Bow Tie", "🎀", 3550, "legendary"),
     "plush_pepe": ("Plush Pepe", "🐸", 435200, "mythic"),
 }
 
@@ -288,15 +315,33 @@ CASES = [
      ["ion_gem", "astral_shard", "loot_bag", "precious_peach", "durov_cap", "heart_locket"]),
     ("legend", "Легенда", "👑", 60000, "#ffd24a",
      ["loot_bag", "precious_peach", "durov_cap", "heart_locket"]),
+    # --- новые кейсы ---
+    ("simple", "Обычные", "🧸", 120, "#ff6b8b",
+     ["reg_heart", "reg_bear", "reg_rose", "reg_gift", "reg_cake", "reg_bouquet", "reg_rocket",
+      "reg_champagne", "reg_trophy", "reg_ring", "reg_diamond", "party_sparkler", "chill_flame"]),
+    ("cherry", "Вишня", "🍒", 1100, "#e0244a",
+     ["lol_pop", "candy_cane", "berry_box", "love_candle", "sakura", "xmas_stocking", "desk_calendar",
+      "hex_pot", "witch_hat", "star_notepad", "cupid_charm", "voodoo_doll"]),
+    ("potion", "Зелья", "🧪", 2200, "#a64dff",
+     ["evil_eye", "hex_pot", "witch_hat", "voodoo_doll", "magic_potion", "love_potion", "electric_skull",
+      "genie_lamp", "mighty_arm", "scared_cat"]),
+    ("jewel", "Драгоценности", "💍", 4500, "#22c7c0",
+     ["signet_ring", "bonded_ring", "bow_tie", "scared_cat", "swiss_watch", "mini_oscar", "diamond_ring",
+      "nail_bracelet", "ion_gem", "perfume"]),
+    ("royal", "Королевский", "👑", 9000, "#f2b632",
+     ["bow_tie", "ion_gem", "perfume", "diamond_ring", "nail_bracelet", "astral_shard", "loot_bag",
+      "precious_peach"]),
     ("mythic", "Мифик", "🐸", 150000, "#3ddc84",
      ["precious_peach", "durov_cap", "heart_locket", "plush_pepe"]),
 ]
+CHEAP = ["reg_heart", "reg_bear", "reg_rose", "reg_gift", "reg_cake", "reg_bouquet"]
+CASES = [c if c[0] == "simple" else (*c[:5], list(dict.fromkeys(CHEAP + list(c[5])))) for c in CASES]
 CASE_BY_ID = {c[0]: c for c in CASES}
 
 
 def _gift(gid):
     n, e, v, r = GIFTS[gid]
-    return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r, "slug": re.sub(r"[^a-z0-9]", "", n.lower())}
+    return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r, "regular": gid.startswith("reg_"), "slug": re.sub(r"[^a-z0-9]", "", n.lower())}
 
 
 def _tilt(vals, target):
