@@ -5,6 +5,7 @@
 а преимущество заведения (1 - RTP) заложено в сами множители/таблицы выплат.
 """
 import math
+import os
 import random
 import re
 import time
@@ -290,6 +291,35 @@ GIFTS = {
     "nail_bracelet": ("Nail Bracelet", "📿", 6200, "legendary"),
     "bow_tie": ("Bow Tie", "🎀", 3550, "legendary"),
     "plush_pepe": ("Plush Pepe", "🐸", 435200, "mythic"),
+    # --- ещё NFT-подарки, добавлены в кейсы (цены ориентировочные, обновляйте по рынку) ---
+    "hypno_lollipop": ("Hypno Lollipop", "🌀", 350, "common"),
+    "bunny_muffin": ("Bunny Muffin", "🧁", 345, "common"),
+    "instant_ramen": ("Instant Ramen", "🍜", 350, "common"),
+    "whip_cupcake": ("Whip Cupcake", "🧁", 355, "common"),
+    "jolly_chimp": ("Jolly Chimp", "🐵", 360, "common"),
+    "pet_snake": ("Pet Snake", "🐍", 365, "common"),
+    "winter_wreath": ("Winter Wreath", "🎄", 370, "common"),
+    "holiday_drink": ("Holiday Drink", "🥤", 375, "common"),
+    "sleigh_bell": ("Sleigh Bell", "🔔", 385, "common"),
+    "snow_mittens": ("Snow Mittens", "🧤", 400, "common"),
+    "tama_gadget": ("Tama Gadget", "🎮", 430, "common"),
+    "bday_candle": ("B-Day Candle", "🎂", 445, "common"),
+    "lush_bouquet": ("Lush Bouquet", "💐", 620, "rare"),
+    "restless_jar": ("Restless Jar", "🫙", 650, "rare"),
+    "spy_agaric": ("Spy Agaric", "🍄", 700, "rare"),
+    "snake_box": ("Snake Box", "📦", 740, "rare"),
+    "jack_in_the_box": ("Jack-in-the-Box", "🤡", 780, "rare"),
+    "crystal_ball": ("Crystal Ball", "🔮", 900, "rare"),
+    "record_player": ("Record Player", "📀", 960, "rare"),
+    "cookie_heart": ("Cookie Heart", "🍪", 1700, "epic"),
+    "moon_pendant": ("Moon Pendant", "🌙", 1800, "epic"),
+    "flying_broom": ("Flying Broom", "🧹", 1850, "epic"),
+    "trapped_heart": ("Trapped Heart", "🖤", 1950, "epic"),
+    "skull_flower": ("Skull Flower", "💀", 2000, "epic"),
+    "mad_pumpkin": ("Mad Pumpkin", "🎃", 2200, "epic"),
+    "sharp_tongue": ("Sharp Tongue", "👅", 2500, "epic"),
+    "gem_signet": ("Gem Signet", "💍", 4700, "legendary"),
+    "heroic_helmet": ("Heroic Helmet", "⛑️", 9500, "legendary"),
 }
 
 # id, название, эмодзи, цена ★, цвет, состав. Цена кейса ≈ средний дроп / RTP, состав подобран под реальные цены.
@@ -335,10 +365,31 @@ CASES = [
      ["precious_peach", "durov_cap", "heart_locket", "plush_pepe"]),
 ]
 CHEAP = ["reg_heart", "reg_bear", "reg_rose", "reg_gift", "reg_cake", "reg_bouquet"]
+# Дополнительные NFT в каждом кейсе (к составу выше)
+CASE_EXTRA = {
+    "starter": ["hypno_lollipop", "bunny_muffin", "instant_ramen", "whip_cupcake", "jolly_chimp", "pet_snake",
+                "winter_wreath", "holiday_drink", "sleigh_bell", "tama_gadget", "bday_candle", "lush_bouquet",
+                "restless_jar", "spy_agaric"],
+    "sweet": ["snow_mittens", "tama_gadget", "bday_candle", "lush_bouquet", "restless_jar", "spy_agaric",
+              "snake_box", "jack_in_the_box", "crystal_ball", "record_player", "cookie_heart", "moon_pendant"],
+    "cherry": ["bunny_muffin", "whip_cupcake", "hypno_lollipop", "lush_bouquet", "restless_jar", "spy_agaric",
+               "jack_in_the_box", "record_player", "cookie_heart", "moon_pendant"],
+    "cozy": ["cookie_heart", "moon_pendant", "flying_broom", "trapped_heart", "skull_flower", "record_player",
+             "crystal_ball", "gem_signet"],
+    "potion": ["spy_agaric", "crystal_ball", "flying_broom", "trapped_heart", "skull_flower", "mad_pumpkin",
+               "sharp_tongue", "gem_signet"],
+    "love": ["trapped_heart", "cookie_heart", "moon_pendant", "sharp_tongue", "gem_signet"],
+    "jewel": ["gem_signet", "heroic_helmet", "moon_pendant", "sharp_tongue"],
+    "magic": ["flying_broom", "mad_pumpkin", "sharp_tongue", "gem_signet", "scared_cat", "heroic_helmet"],
+    "gold": ["scared_cat", "diamond_ring", "nail_bracelet", "bow_tie", "gem_signet", "heroic_helmet"],
+    "royal": ["gem_signet", "heroic_helmet", "swiss_watch", "mini_oscar"],
+    "platinum": ["heroic_helmet", "nail_bracelet", "diamond_ring", "perfume"],
+    "legend": ["heroic_helmet", "astral_shard", "ion_gem", "perfume"],
+    "mythic": ["loot_bag", "heroic_helmet", "astral_shard"],
+    "simple": ["desk_calendar", "xmas_stocking"],
+}
+CASES = [(*c[:5], list(dict.fromkeys(list(c[5]) + CASE_EXTRA.get(c[0], [])))) for c in CASES]
 CASES = [c if c[0] == "simple" else (*c[:5], list(dict.fromkeys(CHEAP + list(c[5])))) for c in CASES]
-CASE_BY_ID = {c[0]: c for c in CASES}
-
-
 def _gift(gid):
     n, e, v, r = GIFTS[gid]
     return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r, "regular": gid.startswith("reg_"), "slug": re.sub(r"[^a-z0-9]", "", n.lower())}
@@ -369,12 +420,83 @@ def _pick(weights):
     return len(weights) - 1
 
 
+# ---- Шансы кейсов ----
+# Форма распределения одинакова для всех кейсов:
+#   • самая дешёвая группа (нижние ~35% состава) — суммарно 55% (шанс 50–60%);
+#   • три самых дорогих подарка — 1% / 1.5% / 2% (самый дорогой — 1%);
+#   • остальные («середина») делят оставшиеся ~40.5%.
+# Цена кейса считается из состава так, чтобы матожидание дропа = RTP × цена (одинаковый публичный RTP),
+# поэтому реальная цена кейса зависит от стоимости подарков внутри.
+CASE_CHEAP_SHARE = 0.55
+CASE_TOP_CHANCES = (0.01, 0.015, 0.02)   # от самого дорогого вниз
+
+
+def _case_groups(vals):
+    n = len(vals)
+    order = sorted(range(n), key=lambda i: vals[i])
+    k_top = len(CASE_TOP_CHANCES) if n >= 9 else 2
+    k_cheap = max(2, math.ceil(n * 0.35))
+    return order[:k_cheap], order[k_cheap:n - k_top], order[n - k_top:][::-1]   # дешёвые, середина, дорогие (от самого дорогого)
+
+
+def _case_probs(vals, a):
+    """Вероятности предметов; a — крутизна наклона внутри «середины» (подбирается под RTP)."""
+    cheap, mid, top = _case_groups(vals)
+    p = [0.0] * len(vals)
+    for rank, i in enumerate(top):
+        p[i] = CASE_TOP_CHANCES[rank]
+    cw = [(vals[i] + 1) ** -0.35 for i in cheap]
+    for i, w in zip(cheap, cw):
+        p[i] = CASE_CHEAP_SHARE * w / sum(cw)
+    rest = 1.0 - sum(p)
+    mw = [(vals[i] + 1) ** -a for i in mid]
+    for i, w in zip(mid, mw):
+        p[i] = rest * w / sum(mw)
+    return p
+
+
+def _case_ev(vals, a):
+    return sum(x * v for x, v in zip(_case_probs(vals, a), vals))
+
+
+def _nice_price(x):
+    step = 5 if x < 200 else 10 if x < 1000 else 50 if x < 5000 else 100 if x < 20000 else 500 if x < 100000 else 1000
+    return max(step, int(round(x / step)) * step)
+
+
+def _fit_case(vals):
+    """Цена и наклон: цена ≈ EV/RTP (круглая), затем наклон подгоняется так, чтобы EV = RTP × цена точно."""
+    price = _nice_price(_case_ev(vals, 0.5) / config.RTP)
+    target = config.RTP * price
+    lo, hi = -4.0, 8.0                       # EV убывает с ростом a
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _case_ev(vals, mid) > target else (lo, mid)
+    return price, (lo + hi) / 2
+
+
+_FIT = {c[0]: _fit_case([GIFTS[g][2] for g in c[5]]) for c in CASES}
+CASES = sorted(((*c[:3], _FIT[c[0]][0], *c[4:]) for c in CASES), key=lambda c: c[3])
+CASE_BY_ID = {c[0]: c for c in CASES}
+
+
+def case_probs(case_id):
+    """Вероятности по порядку состава кейса (те же, что использует open_case)."""
+    c = CASE_BY_ID[case_id]
+    return _case_probs([GIFTS[g][2] for g in c[5]], _FIT[case_id][1])
+
+
 def case_odds(case):
-    """Реальные вероятности выпадения предметов кейса (те же веса, что использует open_case)."""
-    _, _, _, price, _, pool = case
-    w = _tilt([GIFTS[g][2] for g in pool], config.RTP * price)
-    tot = sum(w)
-    return {g: x / tot for g, x in zip(pool, w)}
+    """Реальные вероятности выпадения предметов кейса."""
+    return dict(zip(case[5], case_probs(case[0])))
+
+
+def _case_img(cid):
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cases")
+    for ext in ("png", "webp", "jpg", "jpeg"):
+        if os.path.exists(os.path.join(base, f"{cid}.{ext}")):
+            return f"/cases/{cid}.{ext}"
+    return None
 
 
 def cases_config():
@@ -382,7 +504,7 @@ def cases_config():
     for c in CASES:
         odds = case_odds(c)
         items = sorted(({**_gift(g), "chance": round(odds[g] * 100, 2)} for g in c[5]), key=lambda g: g["value"])
-        out.append({"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4], "items": items})
+        out.append({"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4], "img": _case_img(c[0]), "items": items})
     return out
 
 
@@ -392,10 +514,9 @@ def open_case(uid, case_id, count=1):
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 10:
         raise GameError("Количество: от 1 до 10")
     _, _, _, price, _, pool = CASE_BY_ID[case_id]
-    vals = [GIFTS[g][2] for g in pool]
     drops = []
     with db.tx() as c:
-        w = _tilt(vals, config.RTP * price)
+        w = case_probs(case_id)
         for _ in range(count):
             db.take_bet(c, uid, "case", price)
             gid = pool[_pick(w)]

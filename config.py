@@ -21,7 +21,7 @@ APP_NAME = "ScreamGift"
 # ---------- игра ----------
 # Единый ПУБЛИЧНЫЙ возврат игроку (RTP). Один для всех игр и всех игроков, не меняется
 # админом и не зависит от игрока. Показывается в приложении (/api/me -> rtp).
-RTP = min(0.99, max(0.5, float(os.getenv("RTP", "0.90"))))
+RTP = min(0.99, max(0.5, float(os.getenv("RTP", "0.80"))))
 START_BALANCE = int(os.getenv("START_BALANCE", "0"))   # бонусы выключены: иначе их можно вывести
 REF_BONUS = int(os.getenv("REF_BONUS", "0"))
 MIN_BET = 1
