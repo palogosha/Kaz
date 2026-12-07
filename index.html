@@ -460,6 +460,18 @@ nav button.on,nav button[data-s].on{background:linear-gradient(180deg,#4a0b12,#1
 .nft{border-radius:14px}
 @media (max-height:640px){.dial::before,.dial::after{display:none}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+/* онлайн-краш: компактные элементы поверх оформления одиночного */
+.cr-strip{flex:none;min-height:30px;margin:0 0 4px;padding:0}
+.cr-strip .ro-h{padding:4px 9px;font-size:12px;min-width:0}
+.cr-strip .hint{padding:4px 0;margin:0}
+.cr-bar{display:flex;align-items:center;gap:8px;flex:none;margin:2px 0}
+.cr-bar .mini{flex:1;text-align:left}
+.cr-auto{display:flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
+.cr-auto input{width:78px;padding:6px 8px;font-weight:800;font-size:13px}
+.cr-auto input:disabled{opacity:.5}
+.hd-sub.run{color:var(--gold)}.hd-sub.crash{color:var(--lose)}.hd-sub.bet{color:var(--win)}
+.cr-fair{font-size:11px;word-break:break-all;opacity:.75;margin:10px 0 0}
 </style>
 </head>
 <body data-scr="games">
@@ -536,10 +548,12 @@ nav button.on,nav button[data-s].on{background:linear-gradient(180deg,#4a0b12,#1
 
 <!-- Краш -->
 <section class="screen game" id="s-crash">
-  <div class="head"><button class="back" data-go="games">‹</button><h2>Краш</h2><span class="hd-sub">Забери выигрыш до падения</span><button class="mini" id="cr-hist">История</button></div>
+  <div class="head"><button class="back" data-go="games">‹</button><h2>Краш</h2><span class="hd-sub" id="cr-ptxt">Подключение…</span><button class="mini" id="cr-hist">История</button></div>
+  <div class="ro-strip cr-strip" id="cr-strip"></div>
   <div class="stage"><canvas id="cr" width="340" height="300"></canvas><div class="big" id="cr-m">1.00×</div></div>
+  <div class="cr-bar"><button class="mini" id="cr-meta">Игроки · 0</button><label class="cr-auto" for="cr-auto">Авто ×<input id="cr-auto" type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="выкл"></label></div>
   <div class="out" id="cr-out"></div>
-  <button class="main" id="cr-go">Начать раунд</button>
+  <button class="main" id="cr-go" disabled>Подключение…</button>
 </section>
 
 <!-- Монета -->
@@ -653,11 +667,12 @@ function setBal(v){ const from = balance, el = $('#bal'); balance = v; cancelAni
     const cur = Math.round(from + (v - from)*e); el.textContent = cur.toLocaleString('ru-RU'); $('#bal-g').textContent = G(cur); if (curScreen === 'wallet') wTop(); if (k < 1) balTw = requestAnimationFrame(f); })(t0); }
 let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),2200); }
 /* ---------- блокировка ставки и скорость анимаций ---------- */
+const NOLOCK = ['roulette','crash'];   // онлайн-игры: ставку можно менять между раундами
 const betLocks = new Set();
 const isLocked = () => betLocks.size > 0;
 let curScreen = 'games';
 function betLock(k, on){ on ? betLocks.add(k) : betLocks.delete(k);
-  const l = isLocked() && curScreen !== 'roulette';
+  const l = isLocked() && !NOLOCK.includes(curScreen);
   $('#betbar').classList.toggle('locked', l); $('#bet').disabled = l; }
 function uiLock(sel, on, cls){ const e = $(sel); if (e) e.classList.toggle(cls || 'uilock', on); }
 let SPD = 1;
@@ -725,8 +740,9 @@ const BETSCREENS = ['upgrader','plinko','mines','crash','coin','roulette'];
 const NAVMAP = {wallet:'me',upgrader:'games',plinko:'games',mines:'games',crash:'games',coin:'games',roulette:'games'};
 function show(name){
   curScreen = name; document.body.dataset.scr = name;
-  { const l = isLocked() && name !== 'roulette'; $('#betbar').classList.toggle('locked', l); $('#bet').disabled = l; }
+  { const l = isLocked() && !NOLOCK.includes(name); $('#betbar').classList.toggle('locked', l); $('#bet').disabled = l; }
   if (name === 'roulette') roStart(); else roStop();
+  if (name === 'crash') crStart(); else crStop();
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + name));
   const g = NAVMAP[name] || name;
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.s === g));
@@ -735,7 +751,6 @@ function show(name){
   if (name === 'me') loadMe();
   if (name === 'wallet') loadWallet();
   if (name === 'mines') minesRestore();
-  if (name === 'crash') crashRestore();
   if (name === 'plinko') drawPlinko();
   if (name === 'cases') loadCases();
   if (name === 'inv') loadInv();
@@ -744,7 +759,7 @@ function show(name){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go],#nav [data-s]'); if (b) show(b.dataset.go || b.dataset.s); });
 $('#betbar').onclick = e => {
-  if (isLocked() && curScreen !== 'roulette'){ toast('Ставку нельзя менять во время игры'); haptic('warning'); return; }
+  if (isLocked() && !NOLOCK.includes(curScreen)){ toast('Ставку нельзя менять во время игры'); haptic('warning'); return; }
   const k = e.target.dataset.b; if (!k) return; const v = getBet();
   $('#bet').value = k==='min' ? limits.min : k==='half' ? Math.max(limits.min, Math.floor(v/2)) : k==='x2' ? Math.min(limits.max, v*2) : Math.min(limits.max, balance);
 };
@@ -946,58 +961,131 @@ grid.onclick = async e => {
   } catch(e){ minesRestore(); }
 };
 
-/* ---------- Краш ---------- */
-const crc = $('#cr'), cctx = crc.getContext('2d'), GROWTH = 0.12;
-let crState = 'idle', crT0 = 0, crPoll = null, crPoint = null, crRaf = 0, crBet = 0;
-const crMult = t => Math.floor(100*Math.exp(GROWTH*Math.max(0,t)))/100;
-function crDraw(t, m, dead){
-  const W=crc.width, H=crc.height, c=cctx; c.clearRect(0,0,W,H);
+/* ---------- Краш (онлайн: общий раунд для всех) ---------- */
+const crc = $('#cr'), cctx = crc.getContext('2d');
+const cr = {active:false, ready:false, rid:0, phase:'', t0:0, growth:.12, cp:null, my:null, players:[], total:0, hash:'', salt:'',
+  hist:new Map(), seq:0, applied:0, poll:null, raf:0, busy:false, msg:null, noted:0, endAt:0, lastSync:0, ui:{}};
+const crMult = t => Math.floor(100*Math.exp(cr.growth*Math.max(0,t)))/100;
+const crEsc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function crDraw(t, m, state){
+  const W=crc.width, H=crc.height, c=cctx, g=cr.growth; c.clearRect(0,0,W,H);
   const tm = Math.max(6, t*1.15), mm = Math.max(2, m*1.2), X = s => 20 + s/tm*(W-34), Y = v => H-20 - (v-1)/(mm-1)*(H-40);
   c.strokeStyle='#2a2a2a'; c.lineWidth=1; for (let i=1;i<5;i++){ c.beginPath(); c.moveTo(20, H-20-i*(H-40)/5); c.lineTo(W, H-20-i*(H-40)/5); c.stroke(); }
-  c.strokeStyle = dead ? '#ff5a5a' : '#ff4d5a'; c.lineWidth = 3; c.beginPath();
-  for (let s=0; s<=t; s+=t/60+0.001){ const x=X(s), y=Y(Math.exp(GROWTH*s)); s===0 ? c.moveTo(x,y) : c.lineTo(x,y); }
-  c.stroke();
+  if (t <= 0) return;
+  const col = state === 'dead' ? '#ff5a5a' : state === 'won' ? '#7dff9b' : '#ff4d5a';
+  c.strokeStyle = col; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath();
+  for (let s=0; s<=t; s+=t/60+0.001){ const x=X(s), y=Y(Math.exp(g*s)); s===0 ? c.moveTo(x,y) : c.lineTo(x,y); }
+  c.stroke(); c.fillStyle = col; c.beginPath(); c.arc(X(t), Y(Math.exp(g*t)), 5, 0, 7); c.fill();
 }
-function crSet(cls, text){ $('#cr-m').textContent = text; $('#cr-m').style.color = cls==='l' ? 'var(--lose)' : cls==='w' ? 'var(--win)' : ''; }
-function crLoop(){
-  if (crState !== 'running') return;
-  let t = (performance.now() - crT0)/1000, m = crMult(t), dead = false;
-  if (crPoint !== null && m >= crPoint){ m = crPoint; t = Math.log(crPoint)/GROWTH; dead = true; }
-  crDraw(t, m, dead); crSet(dead?'l':'', m.toFixed(2) + '×');
-  if (dead){ crEnd('crashed'); return; }
-  crRaf = requestAnimationFrame(crLoop);
+function crSet(cls, text){ const e = $('#cr-m'); if (e.textContent !== text) e.textContent = text; e.style.color = cls==='l' ? 'var(--lose)' : cls==='w' ? 'var(--win)' : ''; }
+function crPhase(ph, txt){ const p = $('#cr-ptxt'); if (cr.ui.ph !== ph){ cr.ui.ph = ph; p.className = 'hd-sub ' + ph; } if (p.textContent !== txt) p.textContent = txt; }
+function crBtn(txt, dis){ const g = $('#cr-go'); if (g.textContent !== txt) g.textContent = txt; g.disabled = dis || cr.busy; }
+const crActive = () => cr.my && cr.my.cash == null && !cr.my.lost;
+const crChip = cp => cp < 2 ? '#ff5a62' : cp < 10 ? '#46d36b' : '#b672ff';
+function crRenderStrip(){
+  const ids = [...cr.hist.keys()].sort((a,b) => b - a).slice(0, 15);
+  $('#cr-strip').innerHTML = ids.map(r => { const v = cr.hist.get(r); return `<span class="ro-h" style="--c:${crChip(v)}">${v.toFixed(2)}×</span>`; }).join('')
+    || '<span class="hint" style="padding:8px 0">Пока нет раундов</span>';
 }
-function crEnd(kind, res){
-  crState = 'idle'; betLock('crash', false); clearInterval(crPoll); cancelAnimationFrame(crRaf);
-  $('#cr-go').textContent = 'Начать раунд'; $('#cr-go').disabled = false;
-  if (kind === 'crashed'){ crSet('l', (crPoint||1).toFixed(2) + '×'); out('#cr-out', `Краш! −${fmt(crBet)} ★`, 'l'); haptic('error'); }
-  else { crSet('w', res.mult.toFixed(2) + '×'); out('#cr-out', `Забрали ×${res.mult.toFixed(2)}: +${fmt(res.payout - crBet)} ★`, 'w'); haptic('success'); }
+function crPlayersHtml(){
+  return cr.players.map(p => {
+    const col = p.cash != null ? '#7dff9b' : p.lost ? '#ff5a5a' : '#ffc83d';
+    const right = p.cash != null ? `<b class="w">+${fmt(p.payout - p.amount)} ★</b>` : p.lost ? `<b class="l">−${fmt(p.amount)} ★</b>` : `<b>${fmt(p.amount)} ★</b>`;
+    const x = p.cash != null ? `×${p.cash.toFixed(2)}` : '';
+    return `<div class="ro-p${p.me?' me':''}" style="--c:${col}"><i class="dot"></i><span class="n">${p.me?'Вы':crEsc(p.name)}</span><span class="x">${x}</span>${right}</div>`;
+  }).join('') || '<div class="ro-empty">Пока никто не поставил</div>';
 }
-function crBegin(elapsed, bet){
-  betLock('crash', true); crBet = bet; crPoint = null; crState = 'running'; crT0 = performance.now() - elapsed*1000;
-  $('#cr-go').textContent = 'Забрать'; out('#cr-out',''); crLoop();
-  clearInterval(crPoll);
-  crPoll = setInterval(async () => { try { const s = await api('crash/status');
-    if (s.status === 'crashed'){ crPoint = s.crash_point; if (crState==='running' && crMult((performance.now()-crT0)/1000) >= crPoint) crLoop(); }
-    else if (s.status === 'idle' && crState === 'running') { crEnd('crashed'); } } catch(e){} }, 180);
+function crRenderPlayers(){
+  const sum = cr.players.reduce((s, p) => s + p.amount, 0);
+  const txt = `Игроки · ${cr.total}` + (cr.total ? ` · ${fmt(sum)} ★` : '');
+  if ($('#cr-meta').textContent !== txt) $('#cr-meta').textContent = txt;
+  const box = $('#cr-pl-live'); if (box) box.innerHTML = crPlayersHtml();
 }
-async function crashRestore(){
-  if (crState === 'running') return;
-  try { const s = await api('crash/status'); if (s.status === 'running') crBegin(s.elapsed, s.bet || getBet()); } catch(e){}
+$('#cr-meta').onclick = () => {
+  modal(`<div class="head" style="justify-content:space-between"><h2>Игроки раунда</h2><button class="back" onclick="closeModal()">✕</button></div><div id="cr-pl-live">${crPlayersHtml()}</div><p class="hint cr-fair" id="cr-fair"></p>`);
+  crRenderFair(true);
+};
+function crRenderNote(){
+  let m = cr.msg;
+  if (!m && cr.my && cr.my.auto && crActive()) m = {text: `Авто-вывод на ×${cr.my.auto.toFixed(2)}`, cls: ''};
+  const t = m ? m.text : '', k = m ? m.cls : '';
+  if (cr.ui.note !== t + '|' + k){ cr.ui.note = t + '|' + k; out('#cr-out', t, k); }
 }
+function crRenderFair(force){
+  const f = cr.phase === 'crash' && cr.cp != null
+    ? `Проверка: sha256("${cr.cp.toFixed(2)}:${cr.salt}") = ${cr.hash}`
+    : cr.hash ? `Хэш раунда (до старта): ${cr.hash}` : '';
+  if (!$('#cr-fair')) return; if (force || cr.ui.fair !== f){ cr.ui.fair = f; $('#cr-fair').textContent = f; }
+}
+function crResult(){            // итог раунда для игрока — один раз на раунд
+  if (cr.noted === cr.rid || !cr.my) return; cr.noted = cr.rid;
+  const m = cr.my;
+  if (m.cash != null){ cr.msg = {text: `Забрали ×${m.cash.toFixed(2)}: +${fmt(m.payout - m.amount)} ★`, cls: 'w'}; haptic('success'); }
+  else { cr.msg = {text: `Краш на ×${cr.cp.toFixed(2)}! −${fmt(m.amount)} ★`, cls: 'l'}; haptic('error'); }
+}
+async function crSync(){
+  const seq = ++cr.seq, p0 = performance.now();
+  let d; try { d = await api('crash/online/state', undefined, true); } catch(e){ return; }
+  if (seq < cr.applied || !cr.active) return; cr.applied = seq;
+  cr.t0 = (p0 + performance.now())/2 - d.t * 1000;
+  cr.growth = d.growth; cr.lastSync = performance.now();
+  if (d.round !== cr.rid){ cr.rid = d.round; cr.msg = null; cr.cp = null; cr.ui.note = null; }
+  cr.phase = d.phase; cr.hash = d.hash; cr.salt = d.salt || ''; cr.my = d.my; cr.players = d.players; cr.total = d.total;
+  cr.endAt = performance.now() + d.next_in * 1000;
+  if (d.phase === 'crash'){ cr.cp = d.crash_point; crResult(); }
+  d.history.forEach(h => cr.hist.set(h.r, h.cp));
+  cr.ready = true; crRenderStrip(); crRenderPlayers(); crRenderNote(); crRenderFair();
+  $('#cr-auto').disabled = !!cr.my || cr.phase !== 'bet';
+}
+function crFrame(){
+  if (!cr.active) return; cr.raf = requestAnimationFrame(crFrame);
+  if (!cr.ready) return;
+  const now = performance.now(), t = (now - cr.t0) / 1000;
+  if (cr.phase === 'bet'){
+    const left = -t; crPhase('bet', 'Приём ставок');
+    if (left > 0){ crSet('', left.toFixed(1) + ' с'); crDraw(0, 1); }
+    else { cr.phase = 'run'; crSync(); return; }           // старт: дальше растим сами, сервер подтвердит
+    crBtn(cr.my ? `Ставка принята · ${fmt(cr.my.amount)} ★` : left < .3 ? 'Ставки закрыты' : 'Сделать ставку', !!cr.my || left < .3);
+    return;
+  }
+  if (cr.phase === 'run'){
+    const m = crMult(t), won = cr.my && cr.my.cash != null;
+    crPhase('run', 'Раунд идёт'); crSet(won ? 'w' : '', m.toFixed(2) + '×'); crDraw(t, m, won ? 'won' : '');
+    if (crActive()) crBtn(`Забрать ${fmt(Math.floor(cr.my.amount * m))} ★`, false);
+    else crBtn(won ? `Забрано ×${cr.my.cash.toFixed(2)}` : cr.my ? 'Раунд идёт' : 'Дождитесь следующего раунда', true);
+    return;
+  }
+  const cp = cr.cp || 1;                                    // краш
+  crPhase('crash', `Краш ×${cp.toFixed(2)}`); crSet('l', cp.toFixed(2) + '×'); crDraw(Math.log(cp) / cr.growth, cp, 'dead');
+  const wait = Math.max(0, Math.ceil((cr.endAt - now) / 1000));
+  crBtn(wait ? `Следующий раунд через ${wait} с` : 'Следующий раунд…', true);
+  if (now >= cr.endAt && now - cr.lastSync > 250) crSync();
+}
+function crPollLoop(){
+  if (!cr.active) return;
+  (document.hidden ? Promise.resolve() : crSync()).finally(() => { cr.poll = setTimeout(crPollLoop, cr.phase === 'run' ? 220 : 650); });
+}
+function crStart(){
+  if (cr.active) return; cr.active = true; cr.ready = false; cr.ui = {}; cr.msg = null; cr.noted = 0;
+  crBtn('Подключение…', true); crPollLoop(); cr.raf = requestAnimationFrame(crFrame);
+}
+function crStop(){ cr.active = false; clearTimeout(cr.poll); cancelAnimationFrame(cr.raf); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cr.active) crSync(); });
 $('#cr-go').onclick = async () => {
-  const btn = $('#cr-go');
+  if (cr.busy) return; cr.busy = true; $('#cr-go').disabled = true;
   try {
-    btn.disabled = true;
-    if (crState === 'idle'){ betLock('crash', true); try { const d = await api('crash/start', {bet:getBet()}); crBegin(d.elapsed, getBet()); } catch(err){ betLock('crash', false); throw err; } }
-    else {
-      const d = await api('crash/cashout', {});
-      if (d.status === 'cashed'){ crPoint = d.crash_point; crEnd('cashed', d); } else { crPoint = d.crash_point; crEnd('crashed'); }
+    if (crActive() && cr.phase === 'run'){
+      const d = await api('crash/online/cashout', {});
+      if (d.status === 'cashed'){ cr.msg = {text: `Забрали ×${d.mult.toFixed(2)}: +${fmt(d.payout - cr.my.amount)} ★`, cls: 'w'}; cr.noted = cr.rid; haptic('success'); }
+    } else if (!cr.my && cr.phase === 'bet'){
+      const bet = getBet(); if (bet){
+        const a = parseFloat(String($('#cr-auto').value).replace(',', '.')) || 0;
+        await api('crash/online/bet', {bet, auto: a}); haptic('success');
+      }
     }
   } catch(e){}
-  if (crState !== 'idle') btn.disabled = false;
+  cr.busy = false; await crSync();
 };
-crDraw(0,1,false);
 
 /* ---------- Кейсы ---------- */
 let CASES = [];

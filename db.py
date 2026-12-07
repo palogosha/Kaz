@@ -83,6 +83,29 @@ CREATE TABLE IF NOT EXISTS roulette_bets (
     UNIQUE (round_id, user_id, color)
 );
 CREATE INDEX IF NOT EXISTS idx_rb_open ON roulette_bets (settled, round_id);
+CREATE TABLE IF NOT EXISTS crash_rounds (
+    round_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cp REAL NOT NULL,              -- точка краша (клиентам не отдаётся до самого краша)
+    salt TEXT NOT NULL,
+    hash TEXT NOT NULL,            -- sha256("<cp>:<salt>") публикуется до раунда, salt открывается после краша
+    bet_start REAL NOT NULL,
+    run_start REAL NOT NULL,
+    crash_ts REAL NOT NULL,
+    end_ts REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS crash_bets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    auto REAL,                     -- авто-вывод (множитель) или NULL
+    cash_mult REAL,                -- множитель, на котором забрали
+    payout INTEGER,
+    settled INTEGER NOT NULL DEFAULT 0,
+    ts INTEGER,
+    UNIQUE (round_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cb_open ON crash_bets (settled, round_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS deposits (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

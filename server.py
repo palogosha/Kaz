@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import config
+import crash_online
 import db
 import games
 import rates
@@ -31,9 +32,19 @@ async def _roulette_loop():
         await asyncio.sleep(0.5)
 
 
+async def _crash_loop():
+    """Фоновый «диспетчер» краша: запускает раунды и выплачивает авто-выводы, даже если никого нет онлайн."""
+    while True:
+        try:
+            await asyncio.to_thread(crash_online.tick)
+        except Exception as e:
+            print("crash tick error:", e)
+        await asyncio.sleep(0.25)
+
+
 @asynccontextmanager
 async def lifespan(_):
-    tasks = [asyncio.create_task(_roulette_loop()), asyncio.create_task(rates.loop()),
+    tasks = [asyncio.create_task(_roulette_loop()), asyncio.create_task(_crash_loop()), asyncio.create_task(rates.loop()),
              asyncio.create_task(wallet.ton_loop(app))]
     yield
     for t in tasks:
@@ -82,6 +93,7 @@ class Bet(BaseModel):
     bet: int = 0
     side: str = ""
     chance: float = 0
+    auto: float = 0
     rows: int = 0
     risk: str = ""
     mines: int = 0
@@ -207,6 +219,21 @@ def crash_cashout(uid: int = Depends(auth)):
     return games.crash_cashout(uid)
 
 
+@app.get("/api/crash/online/state")
+def crash_online_state(uid: int = Depends(auth)):
+    return crash_online.state(uid)
+
+
+@app.post("/api/crash/online/bet")
+def crash_online_bet(b: Bet, uid: int = Depends(auth)):
+    return crash_online.bet(uid, b.bet, b.auto)
+
+
+@app.post("/api/crash/online/cashout")
+def crash_online_cashout(uid: int = Depends(auth)):
+    return crash_online.cashout(uid)
+
+
 @app.get("/api/roulette/state")
 def roulette_state(uid: int = Depends(auth)):
     return roulette.state(uid)
@@ -311,6 +338,10 @@ def version():
     except Exception as e:
         return {"file": INDEX, "error": str(e)}
 
+
+CASES_DIR = os.path.join(BASE, "cases")
+os.makedirs(CASES_DIR, exist_ok=True)
+app.mount("/cases", StaticFiles(directory=CASES_DIR), name="cases")
 
 if os.path.isdir(WEB):
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
