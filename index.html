@@ -331,6 +331,13 @@ input[type=range]{margin:6px 0 0;height:22px}
 .fair{font-size:12px;color:var(--mute);text-align:center;margin:4px 0 12px;line-height:1.4}
 </style>
 <style>.regg{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:clamp(26px,9vw,46px);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}</style>
+<style>.case{background:radial-gradient(80% 60% at 15% 0%,color-mix(in srgb,var(--c) 32%,transparent),transparent 70%),radial-gradient(80% 60% at 95% 10%,color-mix(in srgb,var(--c2,var(--c)) 28%,transparent),var(--card) 78%)}.cas-big .ca{filter:drop-shadow(0 10px 22px color-mix(in srgb,var(--c2,var(--c)) 45%,transparent))}</style>
+<style>.ca.ca2{aspect-ratio:240/250}
+.ca.ca2 .gi{width:25%;border-radius:10px;animation:none;z-index:2}
+.ca.ca2 .gi.a{left:8%;top:74%;transform:rotate(-9deg)}.ca.ca2 .gi.b{left:37.5%;top:77%;transform:none}.ca.ca2 .gi.d{left:67%;top:74%;transform:rotate(9deg)}
+.ca2 .mas{animation:masBob calc(3.2s / var(--spd,1)) ease-in-out infinite}.ca2 .ff{animation:ffBlink calc(2.4s / var(--spd,1)) ease-in-out infinite alternate}
+@keyframes masBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes ffBlink{from{opacity:.55}to{opacity:1}}
+.ca-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.ca-img .gi{display:none}</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -877,10 +884,19 @@ function shade(hex, a){
 }
 /* Кейс как на референсе: открытый жёсткий кейс в 3D — вспененная крышка, внутри подарки, защёлки, ребристая лицевая и боковая грани.
    Три слоя: .bk (крышка и дно изнутри) → .gi (настоящие NFT) → .fr (передняя и боковая стенки). */
-function caseArt(c){
+function hs(hex, deg){
+  let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+  let h=0,sa=d?d/(1-Math.abs(2*l-1)):0;
+  if(d){ h = mx===r ? ((g-b)/d)%6 : mx===g ? (b-r)/d+2 : (r-g)/d+4; h*=60; }
+  h=(h+deg+360)%360; sa=Math.max(sa,.75);
+  const f=n=>{const k=(n+h/30)%12,a=sa*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
+  return '#'+f(0)+f(8)+f(4);
+}
+function caseArtOld(c){
   const id = 'k' + c.id, col = c.color, its = c.items.slice(-3).reverse(), pos = ['b','a','d'];
   const gi = its.map((g, i) => `<div class="gi ${pos[i]}">${nftImg(g, g.value, 'small')}</div>`).join('');
-  const S = a => shade(col, a), TR = 'translate(0,14)';
+  const S = a => shade(col, a), A = hs(col, 45), T = a => shade(A, a), TR = 'translate(0,14)';
   const latch = x => `<g transform="translate(${x} 0)"><rect x="0" y="3" width="23" height="30" rx="5" fill="${S(-.62)}" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>
       <rect x="3" y="6" width="17" height="13" rx="3" fill="url(#${id}m)" stroke="#2c3240" stroke-width=".8"/><rect x="5" y="8" width="13" height="3" rx="1.5" fill="#fff" opacity=".55"/>
       <rect x="7" y="21" width="9" height="9" rx="2.5" fill="${S(-.8)}"/><circle cx="11.5" cy="25.5" r="1.6" fill="#fff" opacity=".35"/></g>`;
@@ -891,44 +907,97 @@ function caseArt(c){
     <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#35e06b"/><stop offset="1" stop-color="#ff3b4e"/></linearGradient>
     <linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
     <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <radialGradient id="${id}g"><stop offset="0" stop-color="${S(.45)}" stop-opacity=".9"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}g"><stop offset="0" stop-color="${T(.45)}" stop-opacity=".9"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T(.55)}" stop-opacity=".7"/><stop offset="1" stop-color="${T(.55)}" stop-opacity="0"/></linearGradient>
     <pattern id="${id}h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="skewY(8)"><rect width="9" height="9" fill="${S(-.7)}"/>
-      <circle cx="4.5" cy="4.5" r="3.4" fill="${S(-.4)}"/><circle cx="3.6" cy="3.6" r="1.7" fill="#fff" opacity=".13"/></pattern>
+      <circle cx="4.5" cy="4.5" r="3.4" fill="${T(-.28)}"/><circle cx="3.6" cy="3.6" r="1.7" fill="#fff" opacity=".13"/></pattern>
     <clipPath id="${id}c"><polygon points="74,-8 196,10 214,98 86,80"/></clipPath></defs>`;
   const back = `<svg class="bk" viewBox="0 0 240 224">${defs}<g transform="${TR}">
     <ellipse cx="118" cy="196" rx="106" ry="14" fill="#000" opacity=".5"/>
     <ellipse class="beam" cx="120" cy="66" rx="118" ry="76" fill="url(#${id}g)" opacity=".55"/>
     <polygon points="66,-12 204,8 216,98 84,80" fill="${S(-.22)}" stroke="${S(.2)}" stroke-width="1.4" stroke-linejoin="round"/>
     <polygon points="74,-8 196,10 214,98 86,80" fill="url(#${id}h)"/><polygon points="74,-8 196,10 214,98 86,80" fill="url(#${id}l)"/>
+    <polygon points="74,-8 196,10 214,98 86,80" fill="none" stroke="${T(.3)}" stroke-width="1.6" opacity=".8"/>
+    <polygon points="92,62 128,66 168,124 30,110" fill="url(#${id}w)" opacity=".55"/><polygon points="140,40 176,48 200,96 120,84" fill="url(#${id}w)" opacity=".4"/>
     <g clip-path="url(#${id}c)"><polygon points="76,-8 98,-5 80,60 52,54" fill="url(#${id}r)" opacity=".5"/><polygon points="176,6 196,9 214,98 196,96" fill="url(#${id}r)" opacity=".4"/></g>
     <polygon points="22,112 150,130 214,98 86,80" fill="${S(-.82)}"/><polygon points="22,112 150,130 214,98 86,80" fill="url(#${id}h)" opacity=".8"/>
-    <polygon points="22,112 150,130 214,98 86,80" fill="${col}" opacity=".16"/></g></svg>`;
+    <polygon points="22,112 150,130 214,98 86,80" fill="${col}" opacity=".16"/>
+    <path d="M44 74l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff" opacity=".85"/><path d="M196 62l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="${T(.7)}" opacity=".95"/><path d="M120 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" opacity=".7"/></g></svg>`;
   const front = `<svg class="fr" viewBox="0 0 240 224">${defs}<g transform="${TR}">
     <g transform="matrix(1 -.5 0 1 150 130)"><rect width="64" height="64" rx="2" fill="url(#${id}s)"/><rect width="64" height="6" fill="#fff" opacity=".16"/>
       <path d="M0 22H64M0 37H64" stroke="#000" stroke-opacity=".28" stroke-width="2"/><rect x="52" y="8" width="9" height="46" rx="3" fill="#000" opacity=".22"/>
       <text x="6" y="57" font-family="Oswald,sans-serif" font-weight="700" font-style="italic" font-size="15" fill="url(#${id}b)" stroke="#000" stroke-opacity=".55" stroke-width=".7" paint-order="stroke">VENXTY</text></g>
     <g transform="translate(22 112) matrix(1 .1406 0 1 0 0)">
       <rect width="128" height="64" rx="3" fill="url(#${id}f)" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
-      <rect width="128" height="7" rx="3" fill="#fff" opacity=".24"/><rect y="7" width="128" height="2" fill="#000" opacity=".3"/>
+      <rect width="128" height="7" rx="3" fill="#fff" opacity=".24"/><rect y="9" width="128" height="3" fill="${T(.1)}" opacity=".9"/><rect y="50" width="128" height="2" fill="${T(.1)}" opacity=".7"/><rect y="7" width="128" height="2" fill="#000" opacity=".3"/>
       <path d="M41 11V60M87 11V60" stroke="#000" stroke-opacity=".22" stroke-width="2.5"/><path d="M42.5 11V60M88.5 11V60" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>
       ${latch(10)}${latch(95)}
+      <rect x="-3" y="3" width="9" height="58" rx="3" fill="${S(-.62)}" stroke="#000" stroke-opacity=".4"/><rect x="122" y="3" width="9" height="58" rx="3" fill="${S(-.62)}" stroke="#000" stroke-opacity=".4"/>
       <rect x="45" y="6" width="38" height="15" rx="7" fill="${S(-.78)}" stroke="#000" stroke-opacity=".5" stroke-width="1"/><rect x="50" y="10" width="28" height="7" rx="3.5" fill="#000" opacity=".6"/>
-      <circle cx="64" cy="41" r="7.5" fill="#000" opacity=".28"/><circle cx="64" cy="41" r="4.5" fill="${S(.35)}" opacity=".7"/>
+      <circle cx="64" cy="41" r="7.5" fill="#000" opacity=".28"/><circle cx="64" cy="41" r="4.5" fill="${T(.4)}" opacity=".95"/>
       <rect y="55" width="128" height="9" rx="3" fill="#000" opacity=".28"/></g>
     <path d="M150 130L214 98" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
     <rect x="146" y="124" width="8" height="72" rx="3" fill="url(#${id}m)" opacity=".85"/></g></svg>`;
   return `<div class="ca">${back}${gi}${front}</div>`;
 }
+/* ---- Кейсы v2: свой маскот VENXTY + разные сундуки. Если есть своя картинка cases/<id>.png — показываем её ---- */
+const CHEST_STYLE = {simple:'wood',starter:'wood',sweet:'wood',cherry:'wood',cozy:'steel',potion:'steel',platinum:'steel',love:'crystal',magic:'crystal',jewel:'crystal',mythic:'crystal',gold:'gold',royal:'gold',legend:'gold'};
+function caseArt2(c){
+  const id = 'm' + c.id, col = c.color, A = hs(col, 45), S = a => shade(col, a), T = a => shade(A, a), F = a => shade(hs(col, 20), a);
+  const st = CHEST_STYLE[c.id] || 'steel', its = c.items.slice(-3).reverse(), pos = ['a','b','d'];
+  const gi = its.map((g, i) => `<div class="gi ${pos[i]}">${nftImg(g, g.value, 'small')}</div>`).join('');
+  const defs = `<defs>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S(.12)}"/><stop offset="1" stop-color="${S(-.62)}"/></linearGradient>
+    <linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S(.38)}"/><stop offset="1" stop-color="${S(-.2)}"/></linearGradient>
+    <linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T(.4)}"/><stop offset="1" stop-color="${T(-.4)}"/></linearGradient>
+    <radialGradient id="${id}g"><stop offset="0" stop-color="${T(.5)}" stop-opacity=".85"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs>`;
+  const rivets = [48,72,96,120,144,168,192].map(x => `<circle cx="${x}" cy="141" r="2" fill="${S(.55)}"/><circle cx="${x}" cy="186" r="2" fill="${S(.55)}"/>`).join('');
+  const detail = {
+    wood: `<path d="M34 152H206M34 170H206" stroke="#000" stroke-opacity=".32" stroke-width="2"/><path d="M34 154H206M34 172H206" stroke="#fff" stroke-opacity=".1" stroke-width="1.5"/><path d="M92 134v56M148 134v56" stroke="#000" stroke-opacity=".18" stroke-width="2"/>${rivets}`,
+    steel: `<rect x="40" y="140" width="52" height="46" rx="4" fill="#000" opacity=".18"/><rect x="148" y="140" width="52" height="46" rx="4" fill="#000" opacity=".18"/><path d="M40 140h52M148 140h52" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>${rivets}`,
+    crystal: `<path d="M34 134l40 58 36-58 40 58 36-58 20 30V134z" fill="#fff" opacity=".1"/><path d="M34 164l40-30 36 58M110 134l40 58 56-40M74 134l36 58" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" fill="none"/><path d="M40 118l30-8 40 8 40-8 40 8" stroke="#fff" stroke-opacity=".45" stroke-width="1.4" fill="none"/>`,
+    gold: `<rect x="40" y="140" width="160" height="46" rx="6" fill="none" stroke="${T(.55)}" stroke-width="2.4"/><path d="M40 156h22M178 156h22M40 170h22M178 170h22" stroke="${T(.55)}" stroke-width="2"/><circle cx="52" cy="148" r="3" fill="${T(.7)}"/><circle cx="188" cy="148" r="3" fill="${T(.7)}"/><path d="M36 118H204" stroke="${T(.6)}" stroke-width="2.4"/>`
+  }[st];
+  const fly = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" class="ff"><ellipse cx="-5" cy="-3" rx="6" ry="3.4" transform="rotate(-30 -5 -3)" fill="${T(.7)}" opacity=".75"/><ellipse cx="5" cy="-3" rx="6" ry="3.4" transform="rotate(30 5 -3)" fill="${T(.7)}" opacity=".75"/><ellipse cx="0" cy="1" rx="2.4" ry="4.5" fill="${T(-.2)}"/><circle cx="0" cy="6" r="2" fill="#fff"/></g>`;
+  const spark = (x, y, r, o) => `<path d="M${x} ${y-r}l${r*.25} ${r*.75} ${r*.75} ${r*.25}-${r*.75} ${r*.25}-${r*.25} ${r*.75}-${r*.25}-${r*.75}-${r*.75}-${r*.25} ${r*.75}-${r*.25}z" fill="#fff" opacity="${o}"/>`;
+  const K = F(.62), D = '#1a1020';
+  const mascot = `<g class="mas" stroke="${D}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M96 114C96 92 102 82 120 80C138 82 144 92 144 114z" fill="${S(-.68)}"/><path d="M120 82V114" stroke="${T(.2)}" stroke-opacity=".6"/>
+    <path d="M104 90L97 68M136 90L143 68" stroke="${D}" stroke-width="9" fill="none"/><path d="M104 90L97 68M136 90L143 68" stroke="${K}" stroke-width="5.5" fill="none"/>
+    <ellipse cx="120" cy="56" rx="21" ry="30" fill="${K}"/>
+    <path d="M100 50Q106 38 120 36Q134 38 140 50" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2.4"/>
+    <path d="M104 44L116 48M136 44L124 48" fill="none" stroke-width="2.4"/>
+    <ellipse cx="111" cy="54" rx="5" ry="7" fill="${D}"/><ellipse cx="129" cy="54" rx="5" ry="7" fill="${D}"/><circle cx="112.4" cy="51.6" r="1.5" fill="#fff" stroke="none"/><circle cx="130.4" cy="51.6" r="1.5" fill="#fff" stroke="none"/>
+    <circle cx="118" cy="66" r="1.1" fill="${D}"/><circle cx="122" cy="66" r="1.1" fill="${D}"/>
+    <ellipse cx="120" cy="77" rx="6.5" ry="11" fill="${D}"/><ellipse cx="120" cy="82" rx="3.6" ry="4.4" fill="#e8506a" stroke="none"/>
+    <ellipse cx="95" cy="64" rx="6.5" ry="9.5" transform="rotate(-12 95 64)" fill="${K}"/><ellipse cx="145" cy="64" rx="6.5" ry="9.5" transform="rotate(12 145 64)" fill="${K}"/>
+    <path d="M92 58v10M97 57v11M143 57v11M148 58v10" stroke-width="1.2" stroke-opacity=".6" fill="none"/>
+    <path d="M78 38Q70 56 78 76M70 32Q60 56 70 82M162 38Q170 56 162 76M170 32Q180 56 170 82" fill="none" stroke="${T(.45)}" stroke-width="3" stroke-opacity=".85"/></g>`;
+  const waves = `<path d="M0 66Q30 48 60 66T120 66T180 66T240 66" fill="none" stroke="${T(.3)}" stroke-opacity=".32" stroke-width="7"/><path d="M0 92Q30 74 60 92T120 92T180 92T240 92" fill="none" stroke="${S(.3)}" stroke-opacity=".3" stroke-width="7"/><path d="M0 40Q30 24 60 40T120 40T180 40T240 40" fill="none" stroke="${T(.55)}" stroke-opacity=".25" stroke-width="6"/>`;
+  const svg = `<svg viewBox="0 0 240 250">${defs}
+    <ellipse cx="120" cy="214" rx="108" ry="12" fill="#000" opacity=".5"/><ellipse cx="120" cy="120" rx="118" ry="96" fill="url(#${id}g)" opacity=".5"/>${waves}
+    ${fly(40,62,1.1)}${fly(204,50,1)}${fly(30,118,.85)}${fly(212,108,.9)}${spark(58,34,9,.9)}${spark(186,28,7,.8)}${spark(20,88,6,.7)}${spark(222,82,6,.7)}
+    <rect x="30" y="132" width="180" height="62" rx="9" fill="url(#${id}b)" stroke="#000" stroke-opacity=".45" stroke-width="1.6"/>
+    <rect x="30" y="132" width="180" height="6" rx="3" fill="#000" opacity=".3"/>
+    <path d="M26 122Q26 104 46 104H194Q214 104 214 122V138H26z" fill="url(#${id}l)" stroke="#000" stroke-opacity=".45" stroke-width="1.6"/>
+    <path d="M34 112Q40 108 54 108H186Q200 108 206 112" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <rect x="58" y="104" width="16" height="90" rx="4" fill="url(#${id}m)" stroke="#000" stroke-opacity=".4"/><rect x="166" y="104" width="16" height="90" rx="4" fill="url(#${id}m)" stroke="#000" stroke-opacity=".4"/>
+    ${detail}
+    <rect x="104" y="128" width="32" height="34" rx="7" fill="url(#${id}m)" stroke="#000" stroke-opacity=".5" stroke-width="1.6"/><circle cx="120" cy="142" r="4.6" fill="#10081a"/><path d="M118 144h4l1.4 9h-6.8z" fill="#10081a"/><rect x="108" y="131" width="24" height="4" rx="2" fill="#fff" opacity=".45"/>
+    ${mascot}</svg>`;
+  return `<div class="ca ca2">${svg}${gi}</div>`;
+}
+function caseArt(c){ return c.img ? `<div class="ca ca2 ca-img"><img src="${c.img}" alt="" loading="lazy"></div>` : caseArt2(c); }
 async function loadCases(){
   if (!CASES.length) try { CASES = await api('cases'); } catch(e){ return; }
-  $('#cases').innerHTML = CASES.map(c => `<button class="case" data-case="${c.id}" style="--c:${c.color}">${caseArt(c)}<b>${c.name}</b><span class="price">${fmt(c.price)} ${ST}<small style="display:block;font-size:10px;color:var(--mute);font-weight:700">${fmtG(c.price)} GRAM</small></span></button>`).join('');
+  $('#cases').innerHTML = CASES.map(c => `<button class="case" data-case="${c.id}" style="--c:${c.color};--c2:${hs(c.color,45)}">${caseArt(c)}<b>${c.name}</b><span class="price">${fmt(c.price)} ${ST}<small style="display:block;font-size:10px;color:var(--mute);font-weight:700">${fmtG(c.price)} GRAM</small></span></button>`).join('');
 }
 $('#cases').onclick = e => { const b = e.target.closest('[data-case]'); if (b) openCaseSheet(CASES.find(c => c.id === b.dataset.case)); };
 function giftHtml(g, big){ return nftCard(g, {seed: g.item_id || g.value, cls: big ? 'big' : ''}); }
 let caseSkip = null;
 function openCaseSheet(c){
   modal(`<div class="head" style="justify-content:space-between"><h2>${c.name}</h2><button class="back" onclick="closeModal()">✕</button></div>
-    <div class="cas-big" style="--c:${c.color}">${caseArt(c)}</div>
+    <div class="cas-big" style="--c:${c.color};--c2:${hs(c.color,45)}">${caseArt(c)}</div>
     <p class="sub" style="text-align:center">В кейсе ${c.items.length} подарков · цены — рыночные (floor)</p>
     <div id="reel-box"></div>
     <div id="open-ui"><button class="main" data-n="1">Открыть · ${fmt(c.price)} ${ST} · ${fmtG(c.price)} GRAM</button>
