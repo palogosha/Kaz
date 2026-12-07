@@ -18,7 +18,7 @@ admin.callback_query.filter(F.from_user.id == config.ADMIN_ID)
 
 def play_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎁 Открыть VenxtyGifts", web_app=WebAppInfo(url=config.WEBAPP_URL))]
+        [InlineKeyboardButton(text="🎁 Открыть ScreamGift", web_app=WebAppInfo(url=config.WEBAPP_URL))]
     ])
 
 
@@ -37,7 +37,7 @@ async def start(m: Message, command: CommandObject, bot: Bot):
     if command.args and command.args.startswith("ref_") and command.args[4:].isdigit():
         ref = int(command.args[4:])
     is_new, ref_uid = db.ensure_user(m.from_user.id, name_of(m), ref)
-    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в VenxtyGifts! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Баланс в звёздах ★ и GRAM, пополнение и вывод — в разделе «Кошелёк». Возврат игроку (RTP) одинаков для всех: {config.RTP * 100:g}%."
+    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в ScreamGift! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Баланс в звёздах ★ и GRAM, пополнение и вывод — в разделе «Кошелёк». Возврат игроку (RTP) одинаков для всех: {config.RTP * 100:g}%."
     if is_new and config.START_BALANCE:
         text += f"\n\n🎁 Приветственный бонус: {config.START_BALANCE} ★."
         if ref_uid and config.REF_BONUS:

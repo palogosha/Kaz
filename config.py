@@ -16,7 +16,7 @@ if os.path.dirname(DB_PATH):
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
 DEV_USER_ID = os.getenv("DEV_USER_ID")  # только для локальной отладки
 
-APP_NAME = "VenxtyGifts"
+APP_NAME = "ScreamGift"
 
 # ---------- игра ----------
 # Единый ПУБЛИЧНЫЙ возврат игроку (RTP). Один для всех игр и всех игроков, не меняется
