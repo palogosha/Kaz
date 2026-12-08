@@ -42,3 +42,7 @@ MIN_DEPOSIT_GRAM = float(os.getenv("MIN_DEPOSIT_GRAM", "0.5"))
 MIN_WITHDRAW = int(os.getenv("MIN_WITHDRAW", "500"))     # в ★
 WITHDRAW_FEE_PCT = float(os.getenv("WITHDRAW_FEE_PCT", "0"))
 WAGER_X = float(os.getenv("WAGER_X", "1"))               # оборот не меньше N× от суммы пополнений перед выводом
+
+# Одноразовый сброс балансов и подарков при первом запуске (после демо-режима).
+# Выполняется один раз (флаг хранится в базе). Чтобы отключить: RESET_DEMO_ON_START=0
+RESET_DEMO_ON_START = os.getenv("RESET_DEMO_ON_START", "1") != "0"

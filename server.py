@@ -86,6 +86,8 @@ def auth(x_init_data: str = Header("")) -> int:
         raise HTTPException(401, "Откройте приложение через Telegram")
     name = " ".join(filter(None, [user.get("first_name"), user.get("last_name")])) or "Игрок"
     db.ensure_user(user["id"], name)
+    if db.is_banned(user["id"]):
+        raise HTTPException(403, "Аккаунт заблокирован")
     return user["id"]
 
 
@@ -127,6 +129,7 @@ def me(uid: int = Depends(auth)):
         "min_bet": config.MIN_BET,
         "max_bet": config.MAX_BET,
         "rtp": round(config.RTP * 100, 1),
+        "roulette_mults": roulette.COLORS,
         "rates": rates.snapshot(),
         "app_name": config.APP_NAME,
     }

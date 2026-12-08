@@ -149,6 +149,15 @@ def init():
         cols = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
         if "deposited" not in cols:  # миграция старых баз
             conn.execute("ALTER TABLE users ADD COLUMN deposited INTEGER NOT NULL DEFAULT 0")
+        if "banned" not in cols:  # блокировка игроков
+            conn.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0")
+    # Одноразовый сброс после демо-режима: выполняется один раз и запоминается в settings
+    if config.RESET_DEMO_ON_START:
+        with tx() as c:
+            done = c.execute("SELECT 1 FROM settings WHERE key='demo_reset_done'").fetchone()
+        if not done:
+            res = reset_demo()
+            print(f"[demo-reset] обнулено: {res}")
 
 
 @contextmanager
@@ -446,3 +455,93 @@ def pending_withdrawals(limit=20):
 
 def recent_deposits(limit=20):
     return [dict(r) for r in q("SELECT d.*, u.name FROM deposits d LEFT JOIN users u ON u.id=d.user_id ORDER BY d.id DESC LIMIT ?", (limit,))]
+
+
+# ---------- сброс после демо-режима ----------
+def reset_demo():
+    """Обнулить балансы и подарки у ВСЕХ игроков (демо-период закончился).
+    Затрагивает: users.balance, inventory, market (лоты), active_games (мины/краш) и открытые
+    ставки рулетки/краша (закрываются с выплатой 0, чтобы фоновый расчёт не вернул деньги).
+    НЕ трогает: историю пополнений/выводов, users.deposited, логи, промокоды, рефералов."""
+    with tx() as c:
+        users = c.execute("SELECT COUNT(*) n, COALESCE(SUM(balance),0) s FROM users WHERE balance != 0").fetchone()
+        gifts = c.execute("SELECT COUNT(*) n, COALESCE(SUM(value),0) s FROM inventory").fetchone()
+        lots = c.execute("SELECT COUNT(*) n FROM market").fetchone()
+        c.execute("UPDATE users SET balance = 0")
+        c.execute("DELETE FROM inventory")
+        c.execute("DELETE FROM market")
+        c.execute("DELETE FROM active_games")
+        c.execute("UPDATE roulette_bets SET payout=0, settled=1 WHERE settled=0")
+        c.execute("UPDATE crash_bets SET payout=0, settled=1 WHERE settled=0")
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_reset_done', ?)", (str(int(time.time())),))
+        res = {"players_with_balance": users["n"], "stars_removed": users["s"],
+               "gifts_removed": gifts["n"], "gifts_value": gifts["s"], "market_lots_removed": lots["n"]}
+        log(c, 0, "admin", "demo_reset", users["s"], res)
+        return res
+
+
+# ---------- админ: профиль, бан, отчёт, рассылка ----------
+def is_banned(uid) -> bool:
+    r = q("SELECT banned FROM users WHERE id=?", (uid,))
+    return bool(r and r[0]["banned"])
+
+
+def set_banned(uid, flag: bool):
+    with tx() as c:
+        if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+            raise GameError("Игрок не найден")
+        c.execute("UPDATE users SET banned=? WHERE id=?", (1 if flag else 0, uid))
+        log(c, uid, "admin", "ban" if flag else "unban", 0)
+
+
+def all_user_ids(include_banned=False):
+    sql = "SELECT id FROM users" + ("" if include_banned else " WHERE banned=0")
+    return [r["id"] for r in q(sql)]
+
+
+def player_profile(uid):
+    """Полная карточка игрока для админа (None, если не найден)."""
+    with lock:
+        u = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if not u:
+            return None
+        one = lambda s, a=(): conn.execute(s, a).fetchone()[0] or 0
+        bets = one("SELECT SUM(amount) FROM logs WHERE user_id=? AND type='bet'", (uid,))
+        wins = one("SELECT SUM(amount) FROM logs WHERE user_id=? AND type='win'", (uid,))
+        gifts = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(value),0) s FROM inventory WHERE user_id=?", (uid,)).fetchone()
+        wd_paid = one("SELECT SUM(stars) FROM withdrawals WHERE user_id=? AND status='paid'", (uid,))
+        last = conn.execute("SELECT type, game, amount, ts FROM logs WHERE user_id=? AND type!='bet' "
+                            "ORDER BY id DESC LIMIT 5", (uid,)).fetchall()
+        return {
+            "id": u["id"], "name": u["name"], "balance": u["balance"], "deposited": u["deposited"],
+            "banned": bool(u["banned"]), "created_at": u["created_at"], "last_seen": u["last_seen"],
+            "referred_by": u["referred_by"], "refs": one("SELECT COUNT(*) FROM referrals WHERE referrer_id=?", (uid,)),
+            "bets": bets, "wins": wins, "rounds": one("SELECT COUNT(*) FROM logs WHERE user_id=? AND type='bet'", (uid,)),
+            "gifts_n": gifts["n"], "gifts_value": gifts["s"], "withdrawn": wd_paid,
+            "wager": wager_state(uid), "last": [dict(r) for r in last],
+        }
+
+
+def report(hours=24):
+    """Сводка за последние N часов: по играм, новые игроки, деньги, топ по обороту."""
+    since = int(time.time()) - hours * 3600
+    with lock:
+        games = conn.execute(
+            "SELECT game, "
+            "SUM(CASE WHEN type='bet' THEN 1 ELSE 0 END) rounds, "
+            "SUM(CASE WHEN type='bet' THEN amount ELSE 0 END) bets, "
+            "SUM(CASE WHEN type='win' THEN amount ELSE 0 END) wins "
+            "FROM logs WHERE ts>=? AND type IN ('bet','win') GROUP BY game ORDER BY bets DESC", (since,)).fetchall()
+        one = lambda s, a=(): conn.execute(s, a).fetchone()[0] or 0
+        top = conn.execute(
+            "SELECT l.user_id, u.name, SUM(l.amount) s FROM logs l LEFT JOIN users u ON u.id=l.user_id "
+            "WHERE l.ts>=? AND l.type='bet' GROUP BY l.user_id ORDER BY s DESC LIMIT 5", (since,)).fetchall()
+        return {
+            "games": [dict(r) for r in games],
+            "new_users": one("SELECT COUNT(*) FROM users WHERE created_at>=?", (since,)),
+            "active": one("SELECT COUNT(DISTINCT user_id) FROM logs WHERE ts>=? AND type='bet'", (since,)),
+            "deposits": one("SELECT SUM(stars) FROM deposits WHERE ts>=?", (since,)),
+            "deposits_n": one("SELECT COUNT(*) FROM deposits WHERE ts>=?", (since,)),
+            "withdrawn": one("SELECT SUM(stars) FROM withdrawals WHERE status='paid' AND done_ts>=?", (since,)),
+            "top": [dict(r) for r in top],
+        }

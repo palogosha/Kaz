@@ -127,6 +127,8 @@ class A(StatesGroup):
     give = State()
     promo = State()
     gift = State()
+    profile = State()
+    bcast = State()
 
 
 def admin_kb():
@@ -136,6 +138,8 @@ def admin_kb():
         [b("📤 Выводы", "adm:wd"), b("📥 Пополнения", "adm:deps")],
         [b("💰 Баланс игрока", "adm:give"), b("👥 Игроки", "adm:players")],
         [b("🎁 Выдать подарок", "adm:gift"), b("🎟 Создать промокод", "adm:promo")],
+        [b("🔍 Профиль игрока", "adm:profile"), b("📈 Отчёт за 24 ч", "adm:report")],
+        [b("📣 Рассылка", "adm:bcast"), b("🧹 Обнулить всех", "adm:reset")],
     ])
 
 
@@ -277,3 +281,163 @@ async def a_gift_set(m: Message, state: FSMContext):
         return await m.answer(f"❌ {e}")
     await state.clear()
     await m.answer(f"✅ Подарок {p[1]} выдан игроку {p[0]}", reply_markup=admin_kb())
+
+
+@admin.callback_query(F.data == "adm:reset")
+async def a_reset(cq: CallbackQuery):
+    s = db.stats()
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ Да, обнулить всех", callback_data="adm:reset_yes"),
+        InlineKeyboardButton(text="Отмена", callback_data="adm:reset_no"),
+    ]])
+    await cq.message.answer(
+        f"⚠️ Это обнулит баланс ВСЕХ игроков ({s['users']} чел., сейчас на руках {s['balances']} ★), "
+        "удалит все подарки из инвентарей и лоты с маркета, закроет текущие игры и ставки. "
+        "Отменить нельзя. Продолжить?", reply_markup=kb)
+    await cq.answer()
+
+
+@admin.callback_query(F.data == "adm:reset_no")
+async def a_reset_no(cq: CallbackQuery):
+    await cq.message.edit_text("Отменено.")
+    await cq.answer()
+
+
+@admin.callback_query(F.data == "adm:reset_yes")
+async def a_reset_yes(cq: CallbackQuery):
+    r = db.reset_demo()
+    await cq.message.edit_text(
+        f"✅ Готово.\nИгроков с балансом: {r['players_with_balance']}, снято: {r['stars_removed']} ★\n"
+        f"Подарков удалено: {r['gifts_removed']} (на {r['gifts_value']} ★)\n"
+        f"Лотов маркета удалено: {r['market_lots_removed']}")
+    await cq.answer()
+
+
+# ---------------- профиль игрока + бан ----------------
+def _dt(ts):
+    import datetime as dt
+    return dt.datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M") if ts else "—"
+
+
+def profile_text(p):
+    pnl = p["bets"] - p["wins"]  # + = заведение в плюсе
+    w = p["wager"]
+    last = "\n".join(f"  {_dt(r['ts'])} {r['type']}/{r['game']}: {r['amount']}" for r in p["last"]) or "  —"
+    return (f"👤 {p['name']} [{p['id']}]{' 🚫 ЗАБЛОКИРОВАН' if p['banned'] else ''}\n"
+            f"Регистрация: {_dt(p['created_at'])}\nБыл онлайн: {_dt(p['last_seen'])}\n\n"
+            f"💰 Баланс: {p['balance']} ★\n🎁 Подарков: {p['gifts_n']} на {p['gifts_value']} ★\n"
+            f"📥 Пополнено: {p['deposited']} ★ · 📤 выведено: {p['withdrawn']} ★\n"
+            f"🎲 Раундов: {p['rounds']} · оборот {p['bets']} ★ · выигрыши {p['wins']} ★\n"
+            f"📊 Результат для заведения: {pnl:+d} ★\n"
+            f"🔁 Отыгрыш до вывода: {w['have']}/{w['need']} ★\n"
+            f"👥 Приглашено: {p['refs']}" + (f" · пришёл от {p['referred_by']}" if p["referred_by"] else "") +
+            f"\n\nПоследние события:\n{last}")
+
+
+def profile_kb(p):
+    b = lambda t, d: InlineKeyboardButton(text=t, callback_data=d)
+    ban = b("✅ Разблокировать", f"adm:unban:{p['id']}") if p["banned"] else b("🚫 Заблокировать", f"adm:ban:{p['id']}")
+    return InlineKeyboardMarkup(inline_keyboard=[[ban], [b("⬅️ В админку", "adm:menu")]])
+
+
+@admin.callback_query(F.data == "adm:menu")
+async def a_menu(cq: CallbackQuery, state: FSMContext):
+    await state.clear()
+    await cq.message.answer("Админ-панель", reply_markup=admin_kb())
+    await cq.answer()
+
+
+@admin.callback_query(F.data == "adm:profile")
+async def a_profile(cq: CallbackQuery, state: FSMContext):
+    await state.set_state(A.profile)
+    await cq.message.answer("Введите ID игрока (число):")
+    await cq.answer()
+
+
+@admin.message(A.profile)
+async def a_profile_show(m: Message, state: FSMContext):
+    t = (m.text or "").strip()
+    p = db.player_profile(int(t)) if t.isdigit() else None
+    if not p:
+        return await m.answer("Игрок не найден. Введите ID ещё раз или /admin для выхода.")
+    await state.clear()
+    await m.answer(profile_text(p), reply_markup=profile_kb(p))
+
+
+@admin.callback_query(F.data.regexp(r"^adm:(ban|unban):\d+$"))
+async def a_ban(cq: CallbackQuery):
+    _, act, uid = cq.data.split(":")
+    uid = int(uid)
+    if uid == config.ADMIN_ID:
+        return await cq.answer("Себя блокировать нельзя", show_alert=True)
+    try:
+        db.set_banned(uid, act == "ban")
+    except db.GameError as e:
+        return await cq.answer(str(e), show_alert=True)
+    p = db.player_profile(uid)
+    await cq.message.edit_text(profile_text(p), reply_markup=profile_kb(p))
+    await cq.answer("Заблокирован" if act == "ban" else "Разблокирован")
+
+
+# ---------------- отчёт за сутки ----------------
+@admin.callback_query(F.data == "adm:report")
+async def a_report(cq: CallbackQuery):
+    r = db.report(24)
+    lines = []
+    tb = tw = 0
+    for g in r["games"]:
+        tb += g["bets"]; tw += g["wins"]
+        lines.append(f"• {g['game']}: {g['rounds']} раунд., ставки {g['bets']}, выплаты {g['wins']}, "
+                     f"итог {g['bets'] - g['wins']:+d} ★")
+    top = "\n".join(f"  {i}. {t['name'] or t['user_id']} [{t['user_id']}] — {t['s']} ★"
+                    for i, t in enumerate(r["top"], 1)) or "  —"
+    await cq.message.answer(
+        "📈 Отчёт за 24 часа\n"
+        f"Новых игроков: {r['new_users']} · играли: {r['active']}\n"
+        f"Пополнений: {r['deposits_n']} на {r['deposits']} ★ · выплачено: {r['withdrawn']} ★\n\n"
+        + ("\n".join(lines) if lines else "Игр не было.") +
+        f"\n\nИтого: ставки {tb}, выплаты {tw}, прибыль {tb - tw:+d} ★"
+        + (f" (RTP {tw / tb * 100:.1f}%)" if tb else "") +
+        f"\n\n🏆 Топ по обороту:\n{top}", reply_markup=admin_kb())
+    await cq.answer()
+
+
+# ---------------- рассылка ----------------
+@admin.callback_query(F.data == "adm:bcast")
+async def a_bcast(cq: CallbackQuery, state: FSMContext):
+    await state.set_state(A.bcast)
+    await cq.message.answer("Отправьте текст рассылки одним сообщением. Получат все незаблокированные игроки. "
+                            "/admin — отмена.")
+    await cq.answer()
+
+
+@admin.message(A.bcast)
+async def a_bcast_preview(m: Message, state: FSMContext):
+    if not m.text:
+        return await m.answer("Нужен обычный текст.")
+    await state.update_data(text=m.text)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"✅ Отправить ({len(db.all_user_ids())})", callback_data="adm:bcast_yes"),
+        InlineKeyboardButton(text="Отмена", callback_data="adm:menu"),
+    ]])
+    await m.answer("Предпросмотр:\n\n" + m.text, reply_markup=kb)
+
+
+@admin.callback_query(F.data == "adm:bcast_yes")
+async def a_bcast_send(cq: CallbackQuery, state: FSMContext, bot: Bot):
+    import asyncio
+    text = (await state.get_data()).get("text")
+    await state.clear()
+    if not text:
+        return await cq.answer("Нет текста, начните заново", show_alert=True)
+    await cq.message.edit_text("Рассылка запущена…")
+    ok = fail = 0
+    for uid in db.all_user_ids():
+        try:
+            await bot.send_message(uid, text, reply_markup=play_kb())
+            ok += 1
+        except Exception:
+            fail += 1
+        await asyncio.sleep(0.05)  # ~20 сообщений/с, в рамках лимитов Telegram
+    await cq.message.answer(f"📣 Готово: доставлено {ok}, не доставлено {fail} (заблокировали бота).", reply_markup=admin_kb())
+    await cq.answer()
