@@ -37,7 +37,7 @@ async def start(m: Message, command: CommandObject, bot: Bot):
     if command.args and command.args.startswith("ref_") and command.args[4:].isdigit():
         ref = int(command.args[4:])
     is_new, ref_uid = db.ensure_user(m.from_user.id, name_of(m), ref)
-    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в ScreamGift! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Баланс в звёздах ★ и GRAM, пополнение и вывод — в разделе «Кошелёк». Возврат игроку (RTP) одинаков для всех: {config.RTP * 100:g}%."
+    text = f"Привет, {m.from_user.first_name}! 👋\n\nДобро пожаловать в ScreamGift! Кейсы с NFT-подарками, Пинбол, Плинко, Мины, Краш, Апгрейдер и Коинфлип. Баланс в звёздах ★ и GRAM, пополнение и вывод — в разделе «Кошелёк»."
     if is_new and config.START_BALANCE:
         text += f"\n\n🎁 Приветственный бонус: {config.START_BALANCE} ★."
         if ref_uid and config.REF_BONUS:
@@ -129,6 +129,7 @@ class A(StatesGroup):
     gift = State()
     profile = State()
     bcast = State()
+    cfg = State()
 
 
 def admin_kb():
@@ -139,7 +140,8 @@ def admin_kb():
         [b("💰 Баланс игрока", "adm:give"), b("👥 Игроки", "adm:players")],
         [b("🎁 Выдать подарок", "adm:gift"), b("🎟 Создать промокод", "adm:promo")],
         [b("🔍 Профиль игрока", "adm:profile"), b("📈 Отчёт за 24 ч", "adm:report")],
-        [b("📣 Рассылка", "adm:bcast"), b("🧹 Обнулить всех", "adm:reset")],
+        [b("🎛 Шансы и RTP", "adm:cfg"), b("📣 Рассылка", "adm:bcast")],
+        [b("🧹 Обнулить всех", "adm:reset")],
     ])
 
 
@@ -440,4 +442,67 @@ async def a_bcast_send(cq: CallbackQuery, state: FSMContext, bot: Bot):
             fail += 1
         await asyncio.sleep(0.05)  # ~20 сообщений/с, в рамках лимитов Telegram
     await cq.message.answer(f"📣 Готово: доставлено {ok}, не доставлено {fail} (заблокировали бота).", reply_markup=admin_kb())
+    await cq.answer()
+
+
+# ---------------- управление шансами и RTP ----------------
+# Настройки глобальные: действуют на всех игроков одинаково, шансы и RTP в приложении пересчитываются сами.
+CFG_PROMPTS = {
+    "rtp": ("RTP игр, % (50–99). Пример: 80", "rtp"),
+    "mult": ("Множитель цен кейсов (0.5–3). Пример: 1.2", "case_mult"),
+    "top": ("Шансы трёх самых дорогих подарков, % — от самого дорогого вниз (каждый 0.05–5). Пример: 0.4 0.6 0.9", "case_top"),
+    "cheap": ("Суммарная доля самых дешёвых подарков в кейсе, % (30–80). Пример: 55", "case_cheap"),
+}
+
+
+def cfg_kb():
+    b = lambda t, d: InlineKeyboardButton(text=t, callback_data=d)
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [b("🎲 RTP игр", "adm:cfgset:rtp"), b("💲 Цены кейсов", "adm:cfgset:mult")],
+        [b("💎 Шансы топ-3", "adm:cfgset:top"), b("🪙 Доля дешёвых", "adm:cfgset:cheap")],
+        [b("↩️ Сбросить к умолчанию", "adm:cfgreset"), b("⬅️ В админку", "adm:menu")],
+    ])
+
+
+@admin.callback_query(F.data == "adm:cfg")
+async def a_cfg(cq: CallbackQuery, state: FSMContext):
+    import games
+    await state.clear()
+    await cq.message.answer("🎛 Шансы и RTP\n\n" + games.settings_summary() +
+                            "\n\nИзменения действуют сразу для всех. В приложении шансы и RTP кейсов "
+                            "показываются игрокам автоматически, поэтому они всегда соответствуют реальным.",
+                            reply_markup=cfg_kb())
+    await cq.answer()
+
+
+@admin.callback_query(F.data.regexp(r"^adm:cfgset:(rtp|mult|top|cheap)$"))
+async def a_cfg_ask(cq: CallbackQuery, state: FSMContext):
+    key = cq.data.split(":")[2]
+    await state.set_state(A.cfg)
+    await state.update_data(param=CFG_PROMPTS[key][1])
+    await cq.message.answer(CFG_PROMPTS[key][0] + "\n(/admin — отмена)")
+    await cq.answer()
+
+
+@admin.message(A.cfg)
+async def a_cfg_set(m: Message, state: FSMContext):
+    import games
+    param = (await state.get_data()).get("param")
+    parts = (m.text or "").replace(",", ".").split()
+    try:
+        value = parts if param == "case_top" else parts[0]
+        done = games.set_param(param, value)
+    except (ValueError, IndexError):
+        return await m.answer("Не понял число. Попробуйте ещё раз или /admin для отмены.")
+    except db.GameError as e:
+        return await m.answer(f"❌ {e}")
+    await state.clear()
+    await m.answer(f"✅ {done}\n\n" + games.settings_summary(), reply_markup=cfg_kb())
+
+
+@admin.callback_query(F.data == "adm:cfgreset")
+async def a_cfg_reset(cq: CallbackQuery):
+    import games
+    done = games.set_param("reset", None)
+    await cq.message.answer(f"✅ {done}\n\n" + games.settings_summary(), reply_markup=cfg_kb())
     await cq.answer()

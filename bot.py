@@ -6,6 +6,7 @@ from aiogram import Bot, Dispatcher
 import handlers as bot_module
 import config
 import db
+import games
 import server
 
 
@@ -13,6 +14,7 @@ async def main():
     if not config.BOT_TOKEN or not config.WEBAPP_URL:
         raise SystemExit("Задайте BOT_TOKEN и WEBAPP_URL в .env")
     db.init()
+    games.load_settings()   # шансы/RTP, сохранённые из админки
     bot = Bot(config.BOT_TOKEN)
     dp = Dispatcher()
     dp.include_router(bot_module.admin)

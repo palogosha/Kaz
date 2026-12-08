@@ -4,6 +4,7 @@
 поправок и скрытых механик: показанные игроку шансы и множители — реальные,
 а преимущество заведения (1 - RTP) заложено в сами множители/таблицы выплат.
 """
+import json
 import math
 import os
 import random
@@ -59,6 +60,13 @@ def _plinko_table(n, risk):
 
 
 PLINKO = {(n, r): _plinko_table(n, r) for n in PLINKO_ROWS for r in _RISK}
+
+
+def apply_rtp():
+    """Пересчитать таблицы, зависящие от config.RTP (коинфлип, плинко). Остальные игры считают RTP на лету."""
+    global COIN_MULT
+    COIN_MULT = round(2 * config.RTP, 2)
+    PLINKO.update({(n, r): _plinko_table(n, r) for n in PLINKO_ROWS for r in _RISK})
 
 
 def plinko_config():
@@ -390,6 +398,16 @@ CASE_EXTRA = {
 }
 CASES = [(*c[:5], list(dict.fromkeys(list(c[5]) + CASE_EXTRA.get(c[0], [])))) for c in CASES]
 CASES = [c if c[0] == "simple" else (*c[:5], list(dict.fromkeys(CHEAP + list(c[5])))) for c in CASES]
+
+# ---- Лимит стоимости подарка в кейсах ----
+# Подарки дороже CASE_MAX_GIFT_GRAM GRAM в кейсы не попадают (остаются в GIFTS: инвентарь, магазин, апгрейдер).
+# Лимит считается по фиксированному курсу, чтобы состав кейсов не менялся при колебаниях GRAM.
+CASE_MAX_GIFT_GRAM = 200
+CASE_MAX_GIFT_STARS = int(CASE_MAX_GIFT_GRAM * config.GRAM_USD_FALLBACK / config.STAR_USD)   # 200 GRAM ≈ 12 800 ★
+# Кейсы целиком из дорогих подарков теряют смысл после фильтра, их убираем
+CASES_REMOVED = {"legend", "mythic"}
+CASES = [(*c[:5], [g for g in c[5] if GIFTS[g][2] <= CASE_MAX_GIFT_STARS])
+         for c in CASES if c[0] not in CASES_REMOVED]
 def _gift(gid):
     n, e, v, r = GIFTS[gid]
     return {"id": gid, "name": n, "emoji": e, "value": v, "rarity": r, "regular": gid.startswith("reg_"), "slug": re.sub(r"[^a-z0-9]", "", n.lower())}
@@ -427,8 +445,16 @@ def _pick(weights):
 #   • остальные («середина») делят оставшиеся ~40.5%.
 # Цена кейса считается из состава так, чтобы матожидание дропа = RTP × цена (одинаковый публичный RTP),
 # поэтому реальная цена кейса зависит от стоимости подарков внутри.
-CASE_CHEAP_SHARE = 0.55
-CASE_TOP_CHANCES = (0.01, 0.015, 0.02)   # от самого дорогого вниз
+# Эти четыре параметра можно менять из админ-панели (🎛 Шансы и RTP), значения хранятся в базе (settings).
+CASE_DEFAULTS = {"price_mult": 1.2, "top": (0.004, 0.006, 0.009), "cheap": 0.55}
+CASE_PRICE_MULT = float(os.getenv("CASE_PRICE_MULT", CASE_DEFAULTS["price_mult"]))
+CASE_CHEAP_SHARE = CASE_DEFAULTS["cheap"]
+CASE_TOP_CHANCES = CASE_DEFAULTS["top"]          # шансы трёх самых дорогих подарков (от самого дорогого вниз)
+# Базовые (прежние) параметры: от них считается «базовая» цена кейса и наклон `a`, чтобы цены не прыгали
+# при изменении шансов или RTP игр. Менять не нужно.
+CASE_TOP_CHANCES_BASE = (0.01, 0.015, 0.02)
+CASE_CHEAP_SHARE_BASE = 0.55
+CASE_BASE_RTP = 0.80
 
 
 def _case_groups(vals):
@@ -439,15 +465,17 @@ def _case_groups(vals):
     return order[:k_cheap], order[k_cheap:n - k_top], order[n - k_top:][::-1]   # дешёвые, середина, дорогие (от самого дорогого)
 
 
-def _case_probs(vals, a):
+def _case_probs(vals, a, top_chances=None, cheap_share=None):
     """Вероятности предметов; a — крутизна наклона внутри «середины» (подбирается под RTP)."""
+    top_chances = top_chances or CASE_TOP_CHANCES
+    cheap_share = CASE_CHEAP_SHARE if cheap_share is None else cheap_share
     cheap, mid, top = _case_groups(vals)
     p = [0.0] * len(vals)
     for rank, i in enumerate(top):
-        p[i] = CASE_TOP_CHANCES[rank]
+        p[i] = top_chances[rank]
     cw = [(vals[i] + 1) ** -0.35 for i in cheap]
     for i, w in zip(cheap, cw):
-        p[i] = CASE_CHEAP_SHARE * w / sum(cw)
+        p[i] = cheap_share * w / sum(cw)
     rest = 1.0 - sum(p)
     mw = [(vals[i] + 1) ** -a for i in mid]
     for i, w in zip(mid, mw):
@@ -455,8 +483,8 @@ def _case_probs(vals, a):
     return p
 
 
-def _case_ev(vals, a):
-    return sum(x * v for x, v in zip(_case_probs(vals, a), vals))
+def _case_ev(vals, a, top_chances=None, cheap_share=None):
+    return sum(x * v for x, v in zip(_case_probs(vals, a, top_chances, cheap_share), vals))
 
 
 def _nice_price(x):
@@ -465,19 +493,32 @@ def _nice_price(x):
 
 
 def _fit_case(vals):
-    """Цена и наклон: цена ≈ EV/RTP (круглая), затем наклон подгоняется так, чтобы EV = RTP × цена точно."""
-    price = _nice_price(_case_ev(vals, 0.5) / config.RTP)
-    target = config.RTP * price
+    """Базовая цена и наклон считаются по базовым шансам (RTP 80% × цена = матожидание), затем цена
+    умножается на CASE_PRICE_MULT, а шансы берутся текущие (CASE_TOP_CHANCES / CASE_CHEAP_SHARE).
+    Наклон `a` остаётся базовым, поэтому реальный RTP кейса отличается от 80%. Он считается и показывается в приложении."""
+    base, bc = CASE_TOP_CHANCES_BASE, CASE_CHEAP_SHARE_BASE
+    price0 = _nice_price(_case_ev(vals, 0.5, base, bc) / CASE_BASE_RTP)
+    target = CASE_BASE_RTP * price0
     lo, hi = -4.0, 8.0                       # EV убывает с ростом a
     for _ in range(80):
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if _case_ev(vals, mid) > target else (lo, mid)
-    return price, (lo + hi) / 2
+        lo, hi = (mid, hi) if _case_ev(vals, mid, base, bc) > target else (lo, mid)
+    return _nice_price(price0 * CASE_PRICE_MULT), (lo + hi) / 2
 
 
-_FIT = {c[0]: _fit_case([GIFTS[g][2] for g in c[5]]) for c in CASES}
-CASES = sorted(((*c[:3], _FIT[c[0]][0], *c[4:]) for c in CASES), key=lambda c: c[3])
-CASE_BY_ID = {c[0]: c for c in CASES}
+_CASES_RAW = CASES          # состав кейсов без цен
+_FIT, CASE_BY_ID = {}, {}
+
+
+def rebuild_cases():
+    """Пересчитать цены и шансы кейсов по текущим параметрам (вызывается при старте и из админки)."""
+    global CASES, _FIT, CASE_BY_ID
+    fit = {c[0]: _fit_case([GIFTS[g][2] for g in c[5]]) for c in _CASES_RAW}
+    cases = sorted(((*c[:3], fit[c[0]][0], *c[4:]) for c in _CASES_RAW), key=lambda c: c[3])
+    _FIT, CASES, CASE_BY_ID = fit, cases, {c[0]: c for c in cases}
+
+
+rebuild_cases()
 
 
 def case_probs(case_id):
@@ -504,7 +545,9 @@ def cases_config():
     for c in CASES:
         odds = case_odds(c)
         items = sorted(({**_gift(g), "chance": round(odds[g] * 100, 2)} for g in c[5]), key=lambda g: g["value"])
-        out.append({"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4], "img": _case_img(c[0]), "items": items})
+        ev = sum(odds[g] * GIFTS[g][2] for g in c[5])
+        out.append({"id": c[0], "name": c[1], "emoji": c[2], "price": c[3], "color": c[4], "img": _case_img(c[0]),
+                    "rtp": round(ev / c[3] * 100, 1), "items": items})
     return out
 
 
@@ -718,3 +761,89 @@ def market_buy(uid, listing_id):
         db.log(c, uid, "market", "buy", -r["price"], {"gift": r["gift"]})
         db.log(c, r["seller_id"], "market", "sold", got, {"gift": r["gift"]})
         return {"item": {"item_id": item_id, **_gift(r["gift"])}, "balance": db.bal(c, uid)}
+
+
+# ---------------- Настройки шансов (админ-панель) ----------------
+RTP_LIMITS = (0.50, 0.99)
+CASE_MULT_LIMITS = (0.5, 3.0)
+CASE_TOP_MAX = 0.05          # каждый из трёх топ-подарков: не больше 5%
+CASE_CHEAP_LIMITS = (0.30, 0.80)
+
+
+def _save_setting(c, key, value):
+    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+def load_settings():
+    """Подтянуть сохранённые из админки настройки (вызывается при старте после db.init)."""
+    global CASE_PRICE_MULT, CASE_CHEAP_SHARE, CASE_TOP_CHANCES
+    st = {r["key"]: json.loads(r["value"]) for r in db.q("SELECT key, value FROM settings WHERE key LIKE 'cfg_%'")}
+    if "cfg_rtp" in st:
+        config.RTP = min(RTP_LIMITS[1], max(RTP_LIMITS[0], float(st["cfg_rtp"])))
+        apply_rtp()
+    if "cfg_case_mult" in st:
+        CASE_PRICE_MULT = float(st["cfg_case_mult"])
+    if "cfg_case_cheap" in st:
+        CASE_CHEAP_SHARE = float(st["cfg_case_cheap"])
+    if "cfg_case_top" in st:
+        CASE_TOP_CHANCES = tuple(float(x) for x in st["cfg_case_top"])
+    rebuild_cases()
+
+
+def set_param(name, value):
+    """Изменить параметр и сразу применить для всех игроков. name: rtp | case_mult | case_top | case_cheap | reset.
+    Значения проверяются; ошибки — GameError. Возвращает текстовое описание."""
+    global CASE_PRICE_MULT, CASE_CHEAP_SHARE, CASE_TOP_CHANCES
+    if name == "reset":
+        with db.tx() as c:
+            c.execute("DELETE FROM settings WHERE key LIKE 'cfg_%'")
+            db.log(c, 0, "admin", "cfg_reset", 0)
+        config.RTP = min(RTP_LIMITS[1], max(RTP_LIMITS[0], float(os.getenv("RTP", "0.80"))))
+        CASE_PRICE_MULT = float(os.getenv("CASE_PRICE_MULT", CASE_DEFAULTS["price_mult"]))
+        CASE_CHEAP_SHARE, CASE_TOP_CHANCES = CASE_DEFAULTS["cheap"], CASE_DEFAULTS["top"]
+        apply_rtp(); rebuild_cases()
+        return "Настройки сброшены к значениям по умолчанию"
+    if name == "rtp":
+        v = float(value) / 100
+        if not RTP_LIMITS[0] <= v <= RTP_LIMITS[1]:
+            raise GameError(f"RTP игр: от {RTP_LIMITS[0] * 100:g} до {RTP_LIMITS[1] * 100:g}%")
+        key, val, human = "cfg_rtp", v, f"RTP игр = {v * 100:g}%"
+    elif name == "case_mult":
+        v = float(value)
+        if not CASE_MULT_LIMITS[0] <= v <= CASE_MULT_LIMITS[1]:
+            raise GameError(f"Множитель цен: от {CASE_MULT_LIMITS[0]:g} до {CASE_MULT_LIMITS[1]:g}")
+        key, val, human = "cfg_case_mult", v, f"Цены кейсов ×{v:g}"
+    elif name == "case_top":
+        t = [float(x) / 100 for x in value]
+        if len(t) != 3 or any(not 0.0005 <= x <= CASE_TOP_MAX for x in t):
+            raise GameError(f"Нужно три числа в %, каждое от 0.05 до {CASE_TOP_MAX * 100:g}")
+        if 1 - CASE_CHEAP_SHARE - sum(t) < 0.05:
+            raise GameError("Слишком большие шансы: для остальных подарков должно остаться хотя бы 5%")
+        key, val, human = "cfg_case_top", t, "Шансы топ-3 подарков: " + " / ".join(f"{x * 100:g}%" for x in t)
+    elif name == "case_cheap":
+        v = float(value) / 100
+        if not CASE_CHEAP_LIMITS[0] <= v <= CASE_CHEAP_LIMITS[1]:
+            raise GameError(f"Доля дешёвых подарков: от {CASE_CHEAP_LIMITS[0] * 100:g} до {CASE_CHEAP_LIMITS[1] * 100:g}%")
+        if 1 - v - sum(CASE_TOP_CHANCES) < 0.05:
+            raise GameError("Слишком большая доля: для остальных подарков должно остаться хотя бы 5%")
+        key, val, human = "cfg_case_cheap", v, f"Доля дешёвых подарков = {v * 100:g}%"
+    else:
+        raise GameError("Неизвестный параметр")
+    with db.tx() as c:
+        _save_setting(c, key, val)
+        db.log(c, 0, "admin", "cfg", 0, {key: val})
+    load_settings()
+    return human
+
+
+def settings_summary():
+    """Текущие настройки и таблица кейсов (цена, RTP) для админ-панели."""
+    lines = [f"🎲 RTP игр: {config.RTP * 100:g}% (коинфлип, плинко, мины, краш, апгрейдер, пинбол)",
+             "🎰 Рулетка: фиксированный возврат ≈94.9%, не регулируется",
+             "",
+             f"🎁 Кейсы: цены ×{CASE_PRICE_MULT:g}",
+             "Топ-3 дорогих: " + " / ".join(f"{x * 100:g}%" for x in CASE_TOP_CHANCES),
+             f"Доля дешёвых: {CASE_CHEAP_SHARE * 100:g}%", ""]
+    for c in cases_config():
+        lines.append(f"• {c['name']}: {c['price']} ★ · RTP {c['rtp']}%")
+    return "\n".join(lines)
